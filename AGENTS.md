@@ -24,3 +24,5 @@ description: TalentGraph project rules — Python/Supabase/LangGraph stack
 
 ## Communication
 - Be direct. If a request is unclear or the "right" implementation conflicts with what I asked for, say so before writing code — don't silently pick your own interpretation.
+
+@RTK.md

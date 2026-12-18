@@ -58,7 +58,7 @@ SKILL GAP SUMMARY
 RECOMMENDATION: Focus on django, postgresql
 ```
 
-**What's being built next:** The Resume Tailoring Agent rewrites your resume for each matched role. The Application Agent submits it. That's when this stops being a portfolio project and starts being something that actually saves job seekers hours every week.
+**What's being built next:** The intelligence layer now includes per-job resume tailoring. The next product milestone is the Application Agent, starting with an explicit, reviewable email-application flow; application tracking and a dashboard follow after that workflow is reliable.
 
 ---
 
@@ -66,7 +66,7 @@ RECOMMENDATION: Focus on django, postgresql
 
 ### Layer 1 — Data pipeline
 
-Runs on demand. Fetches live job postings from real APIs, normalizes them into a clean schema, extracts skills and seniority using ML models, embeds each posting as a semantic vector, and stores everything in Supabase Postgres with pgvector.
+Runs on demand and on the scheduled daily GitHub Actions workflow. It fetches live job postings from real APIs, normalizes them into a clean schema, extracts skills and seniority using ML models, embeds each posting as a semantic vector, and stores everything in Supabase Postgres with pgvector.
 
 ```
 Job APIs (Adzuna + more coming)

@@ -4,6 +4,7 @@ import json
 import pdfplumber
 from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
+from pydantic import BaseModel, Field
 from agents.state import TalentGraphState
 from agents.tracer import get_tracer
 
@@ -38,6 +39,16 @@ Return only valid JSON. No markdown formatting, no explanations.
 """)
 
 
+class TailoredResumeResponse(BaseModel):
+    """Validated shape returned by the tailoring LLM."""
+
+    job_title: str = ""
+    company: str = ""
+    tailored_summary: str = ""
+    tailored_bullets: list[str] = Field(default_factory=list)
+    skill_gaps: list[str] = Field(default_factory=list)
+
+
 def _load_resume_text_safe(path: str) -> str:
     resume_path = Path(path)
     if not resume_path.exists():
@@ -54,19 +65,54 @@ def _load_resume_text_safe(path: str) -> str:
     return "\n".join(text_parts).strip()
 
 
-def _sanitize_text(text: str, forbidden_skills: list) -> str:
+def _skill_pattern(skill: str) -> str:
+    """Match a skill as a phrase without matching it inside a larger word."""
+    return rf"(?<!\w){re.escape(skill.strip())}(?!\w)"
+
+
+def _sanitize_text(text: str, forbidden_skills: list[str]) -> str:
     """Removes or cleans sentences containing forbidden (missing) skills."""
     sentences = re.split(r"(?<=[.!?])\s+", text)
     cleaned_sentences = []
     for s in sentences:
         has_forbidden = False
         for skill in forbidden_skills:
-            if re.search(rf"\b{re.escape(skill)}\b", s, flags=re.IGNORECASE):
+            if skill and re.search(_skill_pattern(skill), s, flags=re.IGNORECASE):
                 has_forbidden = True
                 break
         if not has_forbidden:
             cleaned_sentences.append(s)
     return " ".join(cleaned_sentences).strip()
+
+
+def _parse_tailoring_response(raw: str) -> list[TailoredResumeResponse]:
+    """Parse only valid tailoring objects from a model response."""
+    clean = re.sub(r"^```json|^```|```$", "", raw.strip(), flags=re.MULTILINE).strip()
+    match = re.search(r"\[.*\]", clean, re.DOTALL)
+    candidate = match.group(0) if match else clean
+    try:
+        payload = json.loads(candidate)
+    except (json.JSONDecodeError, TypeError):
+        return []
+
+    entries = payload if isinstance(payload, list) else [payload]
+    parsed: list[TailoredResumeResponse] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            parsed.append(TailoredResumeResponse())
+            continue
+        normalized = {
+            "job_title": entry.get("job_title") if isinstance(entry.get("job_title"), str) else "",
+            "company": entry.get("company") if isinstance(entry.get("company"), str) else "",
+            "tailored_summary": entry.get("tailored_summary")
+            if isinstance(entry.get("tailored_summary"), str) else "",
+            "tailored_bullets": [item for item in entry.get("tailored_bullets", []) if isinstance(item, str)]
+            if isinstance(entry.get("tailored_bullets", []), list) else [],
+            "skill_gaps": [item for item in entry.get("skill_gaps", []) if isinstance(item, str)]
+            if isinstance(entry.get("skill_gaps", []), list) else [],
+        }
+        parsed.append(TailoredResumeResponse.model_validate(normalized))
+    return parsed
 
 
 def tailoring_agent(state: TalentGraphState) -> TalentGraphState:
@@ -138,24 +184,19 @@ def tailoring_agent(state: TalentGraphState) -> TalentGraphState:
             "jobs_block": jobs_block
         })
         raw = response.content.strip()
-        clean = re.sub(r"^```json|^```|```$", "", raw, flags=re.MULTILINE).strip()
-        match = re.search(r"\[.*\]", clean, re.DOTALL)
-        parsed_list = json.loads(match.group(0) if match else clean)
-
-        if not isinstance(parsed_list, list):
-            parsed_list = [parsed_list]
+        parsed_list = _parse_tailoring_response(raw)
 
         for i, meta in enumerate(jobs_metadata):
             missing_skills = meta["missing"]
             matched_skills = meta["matched"]
-            entry = parsed_list[i] if i < len(parsed_list) and isinstance(parsed_list[i], dict) else {}
+            entry = parsed_list[i] if i < len(parsed_list) else TailoredResumeResponse()
 
-            raw_summary = entry.get("tailored_summary") or f"Targeted profile for {meta['title']} emphasizing {', '.join(matched_skills)}."
+            raw_summary = entry.tailored_summary or f"Targeted profile for {meta['title']} emphasizing {', '.join(matched_skills)}."
             sanitized_summary = _sanitize_text(raw_summary, missing_skills)
             if not sanitized_summary:
                 sanitized_summary = f"Targeted profile for {meta['title']} emphasizing {', '.join(matched_skills)}."
 
-            raw_bullets = entry.get("tailored_bullets") or [
+            raw_bullets = entry.tailored_bullets or [
                 f"Applied {skill} in software development and production systems." for skill in matched_skills[:3]
             ]
 
