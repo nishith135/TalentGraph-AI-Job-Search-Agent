@@ -1,0 +1,374 @@
+{
+  "communities": {
+    "0": [
+      "datetime",
+      "dotenv",
+      "extraction_archive_extract_seniority",
+      "extraction_archive_extract_skills",
+      "extraction_archive_test_seniority",
+      "extraction_archive_test_skill_extraction",
+      "extraction_extractor",
+      "extraction_extractor_extract",
+      "extraction_extractor_rationale_13",
+      "extraction_run_extraction",
+      "extraction_skill_extractor",
+      "extraction_skill_extractor_extract_skills_keyword_matching",
+      "extraction_skill_extractor_rationale_4",
+      "extraction_skill_list",
+      "extraction_test_extractor",
+      "ingestion_database",
+      "ingestion_database_rationale_14",
+      "ingestion_database_rationale_34",
+      "ingestion_database_rationale_45",
+      "ingestion_database_rationale_62",
+      "ingestion_database_save_extraction",
+      "ingestion_database_update_posting_seniority",
+      "ingestion_database_update_posting_skills",
+      "ingestion_database_upsert_posting",
+      "ingestion_fetch_jobs",
+      "ingestion_fetch_jobs_fetch_and_store_jobs",
+      "ingestion_fetch_jobs_rationale_14",
+      "ingestion_normalize",
+      "ingestion_normalize_normalize_posting",
+      "ingestion_normalize_rationale_5",
+      "ingestion_test_connection",
+      "ingestion_test_normalization",
+      "os",
+      "pipeline",
+      "pipeline_rationale_17",
+      "pipeline_run_pipeline",
+      "reextract",
+      "requests",
+      "supabase",
+      "transformers"
+    ],
+    "1": [
+      "agents_cli",
+      "agents_cli_main",
+      "agents_critique_agent",
+      "agents_critique_agent_critique_agent",
+      "agents_critique_agent_loosen_filters",
+      "agents_critique_agent_should_retry",
+      "agents_graph",
+      "agents_graph_build_graph",
+      "agents_graph_rationale_14",
+      "agents_intake_agent",
+      "agents_intake_agent_intake_agent",
+      "agents_response_agent",
+      "agents_response_agent_response_agent",
+      "agents_retrieval_agent",
+      "agents_retrieval_agent_apply_filters",
+      "agents_retrieval_agent_build_search_text",
+      "agents_retrieval_agent_retrieval_agent",
+      "agents_state",
+      "agents_state_rationale_4",
+      "agents_state_talentgraphstate",
+      "agents_tailoring_agent",
+      "agents_tailoring_agent_load_resume_text_safe",
+      "agents_tailoring_agent_rationale_58",
+      "agents_tailoring_agent_sanitize_text",
+      "agents_tailoring_agent_tailoring_agent",
+      "agents_tracer",
+      "agents_tracer_get_tracer",
+      "agents_tracer_rationale_1",
+      "json",
+      "langchain_core_prompts",
+      "langchain_ollama",
+      "langfuse",
+      "langgraph_graph",
+      "pathlib",
+      "pdfplumber",
+      "re",
+      "typeddict"
+    ],
+    "2": [
+      "agents_analysis_agent",
+      "agents_analysis_agent_analysis_agent",
+      "collections",
+      "retrieval_gap_analysis",
+      "retrieval_gap_analysis_extract_resume_skills",
+      "retrieval_gap_analysis_extract_skills_section",
+      "retrieval_gap_analysis_load_resume_text",
+      "retrieval_gap_analysis_rationale_12",
+      "retrieval_gap_analysis_rationale_46",
+      "retrieval_gap_analysis_rationale_70",
+      "retrieval_gap_analysis_run_gap_analysis",
+      "retrieval_hybrid_search",
+      "retrieval_hybrid_search_hybrid_search",
+      "retrieval_hybrid_search_rationale_13",
+      "retrieval_pipeline",
+      "retrieval_pipeline_rationale_17",
+      "retrieval_pipeline_run_retrieval_pipeline",
+      "retrieval_resume_match",
+      "retrieval_resume_match_load_resume",
+      "retrieval_resume_match_match_resume_to_jobs",
+      "retrieval_resume_match_rationale_10",
+      "retrieval_resume_match_rationale_29",
+      "retrieval_search",
+      "retrieval_search_rationale_7",
+      "retrieval_search_semantic_search",
+      "retrieval_test_embeddings",
+      "sentence_transformers",
+      "sklearn_metrics_pairwise",
+      "sys"
+    ],
+    "3": [
+      "github_workflows_eval",
+      "github_workflows_eval_env_adzuna_api_key",
+      "github_workflows_eval_env_adzuna_app_id",
+      "github_workflows_eval_env_langfuse_host",
+      "github_workflows_eval_env_langfuse_public_key",
+      "github_workflows_eval_env_langfuse_secret_key",
+      "github_workflows_eval_env_supabase_key",
+      "github_workflows_eval_env_supabase_url",
+      "github_workflows_eval_eval_runs_on",
+      "github_workflows_eval_eval_steps",
+      "github_workflows_eval_jobs",
+      "github_workflows_eval_jobs_eval",
+      "github_workflows_eval_name",
+      "github_workflows_eval_on",
+      "github_workflows_eval_on_pull_request",
+      "github_workflows_eval_on_push",
+      "github_workflows_eval_pull_request_branches",
+      "github_workflows_eval_push_branches",
+      "github_workflows_eval_steps_env",
+      "github_workflows_eval_steps_name",
+      "github_workflows_eval_steps_run",
+      "github_workflows_eval_steps_uses",
+      "github_workflows_eval_steps_with",
+      "github_workflows_eval_with_python_version"
+    ],
+    "4": [
+      "github_workflows_ingest",
+      "github_workflows_ingest_env_adzuna_api_key",
+      "github_workflows_ingest_env_adzuna_app_id",
+      "github_workflows_ingest_env_supabase_key",
+      "github_workflows_ingest_env_supabase_url",
+      "github_workflows_ingest_ingest_runs_on",
+      "github_workflows_ingest_ingest_steps",
+      "github_workflows_ingest_jobs",
+      "github_workflows_ingest_jobs_ingest",
+      "github_workflows_ingest_name",
+      "github_workflows_ingest_on",
+      "github_workflows_ingest_on_schedule",
+      "github_workflows_ingest_on_workflow_dispatch",
+      "github_workflows_ingest_schedule_cron",
+      "github_workflows_ingest_steps_env",
+      "github_workflows_ingest_steps_name",
+      "github_workflows_ingest_steps_run",
+      "github_workflows_ingest_steps_uses",
+      "github_workflows_ingest_steps_with",
+      "github_workflows_ingest_with_python_version"
+    ],
+    "5": [
+      "extraction_schemas",
+      "extraction_schemas_jobextraction",
+      "extraction_schemas_jobextraction_confidence_must_be_between_0_and_1",
+      "extraction_schemas_jobextraction_seniority_must_be_valid",
+      "extraction_schemas_jobextraction_skills_must_be_list",
+      "extraction_schemas_py_basemodel",
+      "field_validator",
+      "pydantic",
+      "scratch_file",
+      "scratch_file_py_basemodel",
+      "scratch_file_testmodel",
+      "typing"
+    ],
+    "6": [
+      "eval_check_dataset",
+      "eval_check_dataset_main",
+      "eval_check_dataset_rationale_1",
+      "eval_golden_dataset",
+      "eval_golden_dataset_rationale_1",
+      "eval_harness",
+      "eval_harness_rationale_1",
+      "eval_harness_rationale_157",
+      "eval_harness_rationale_22",
+      "eval_harness_run_eval_harness",
+      "eval_harness_run_single_test"
+    ],
+    "7": [
+      "api_main",
+      "api_main_health",
+      "api_main_run",
+      "fastapi",
+      "fastapi_middleware_cors",
+      "get",
+      "post",
+      "tempfile",
+      "uploadfile"
+    ],
+    "8": [
+      "retrieval_embed_jobs",
+      "retrieval_embed_jobs_build_text_for_embedding",
+      "retrieval_embed_jobs_embed_all_jobs",
+      "retrieval_embed_jobs_rationale_9",
+      "time"
+    ],
+    "9": [
+      "api_init"
+    ],
+    "10": [
+      "eval_init"
+    ]
+  },
+  "cohesion": {
+    "0": 0.11153846153846154,
+    "1": 0.15315315315315314,
+    "2": 0.11822660098522167,
+    "3": 0.08333333333333333,
+    "4": 0.1,
+    "5": 0.21212121212121213,
+    "6": 0.2,
+    "7": 0.25,
+    "8": 0.5,
+    "9": 1.0,
+    "10": 1.0
+  },
+  "gods": [
+    {
+      "id": "agents_state_talentgraphstate",
+      "label": "TalentGraphState",
+      "degree": 18
+    },
+    {
+      "id": "agents_tracer_get_tracer",
+      "label": "get_tracer()",
+      "degree": 18
+    },
+    {
+      "id": "agents_graph_build_graph",
+      "label": "build_graph()",
+      "degree": 15
+    },
+    {
+      "id": "extraction_extractor_extract",
+      "label": "extract()",
+      "degree": 9
+    },
+    {
+      "id": "agents_tailoring_agent_tailoring_agent",
+      "label": "tailoring_agent()",
+      "degree": 9
+    },
+    {
+      "id": "retrieval_gap_analysis_extract_resume_skills",
+      "label": "extract_resume_skills()",
+      "degree": 9
+    },
+    {
+      "id": "extraction_skill_extractor_extract_skills_keyword_matching",
+      "label": "extract_skills_keyword_matching()",
+      "degree": 8
+    },
+    {
+      "id": "github_workflows_eval_steps_env",
+      "label": "env",
+      "degree": 8
+    },
+    {
+      "id": "extraction_schemas_jobextraction",
+      "label": "JobExtraction",
+      "degree": 7
+    },
+    {
+      "id": "agents_intake_agent_intake_agent",
+      "label": "intake_agent()",
+      "degree": 7
+    }
+  ],
+  "surprises": [
+    {
+      "source": "extract_resume_skills()",
+      "target": "extract_skills_keyword_matching()",
+      "source_files": [
+        "retrieval/gap_analysis.py",
+        "extraction/skill_extractor.py"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "run_eval_harness()",
+      "target": "build_graph()",
+      "source_files": [
+        "eval/harness.py",
+        "agents/graph.py"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "run()",
+      "target": "get_tracer()",
+      "source_files": [
+        "api/main.py",
+        "agents/tracer.py"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "analysis_agent()",
+      "target": "TalentGraphState",
+      "source_files": [
+        "agents/analysis_agent.py",
+        "agents/state.py"
+      ],
+      "confidence": "INFERRED",
+      "relation": "uses",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
+    },
+    {
+      "source": "run_pipeline()",
+      "target": "extract()",
+      "source_files": [
+        "pipeline.py",
+        "extraction/extractor.py"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "connects across different repos/directories"
+    }
+  ],
+  "questions": [
+    {
+      "type": "bridge_node",
+      "question": "Why does `JobExtraction` connect `JobExtraction` to `database.py`?",
+      "why": "High betweenness centrality (0.040) - this node is a cross-community bridge."
+    },
+    {
+      "type": "verify_inferred",
+      "question": "Are the 8 inferred relationships involving `TalentGraphState` (e.g. with `analysis_agent()` and `critique_agent()`) actually correct?",
+      "why": "`TalentGraphState` has 8 INFERRED edges - model-reasoned connections that need verification."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `database.py` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.11153846153846154 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `build_graph()` connect `graph.py` to `gap_analysis.py`, `harness.py`, `main.py`?",
+      "why": "High betweenness centrality (0.036) - this node is a cross-community bridge."
+    },
+    {
+      "type": "verify_inferred",
+      "question": "Are the 8 inferred relationships involving `build_graph()` (e.g. with `analysis_agent()` and `critique_agent()`) actually correct?",
+      "why": "`build_graph()` has 8 INFERRED edges - model-reasoned connections that need verification."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `gap_analysis.py` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.11822660098522167 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `get_tracer()` connect `graph.py` to `gap_analysis.py`, `main.py`?",
+      "why": "High betweenness centrality (0.030) - this node is a cross-community bridge."
+    }
+  ]
+}
