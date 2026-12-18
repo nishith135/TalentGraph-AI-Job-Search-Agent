@@ -31,9 +31,12 @@ The original implementation plan below is complete through the tailoring, schedu
 5. **Production hardening:** Add authentication/ownership checks, upload/request limits, structured API errors, and operational monitoring before broad exposure.
 
 ## Open contract decisions before application work
-- Whether the first application flow is email-only for approved postings, or also includes a user-confirmed browser handoff.
-- Which persistence boundary and ownership model will be used for application records; no schema change is approved by this document.
+- **Resolved for Wave 2.0:** the first application flow is email-only, reviewable, and dry-run by default. Browser handoff and Playwright automation are deferred.
+- **Resolved for Wave 2.0:** proposal creation and sending are separate actions; sending requires explicit approval for the exact proposal and idempotency protection.
+- **Still open:** which persistence boundary and ownership model will be used for application records; no schema change is approved by this document.
 - The dashboard framework, authentication provider, and deployment target remain unspecified.
+
+See [`docs/application-contract.md`](docs/application-contract.md) for the frozen Wave 2.0 contract. Wave 2.1 implements the contract after review; it does not authorize a database migration.
 
 ## Completed implementation plan (historical; do not execute)
 1. **Resume Tailoring Agent.** New node after Analysis and Critique, before Response. Inputs: base resume text, a job's description, and that job's matched/missing skills. Output: a tailored summary and reordered/reworded bullets per job. Rule: only reframe what is already true on the resume. Never invent skills or experience. Store the result in state (e.g. `tailored_resumes`) and show it in the Response output.
