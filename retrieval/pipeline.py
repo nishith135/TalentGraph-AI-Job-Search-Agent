@@ -1,19 +1,17 @@
-from sentence_transformers import SentenceTransformer
 from ingestion.database import supabase
 from retrieval.resume_match import load_resume
 from retrieval.gap_analysis import extract_resume_skills, run_gap_analysis
 from retrieval.hybrid_search import hybrid_search
+from retrieval.embedding_model import get_embedding_model
 import sys
-
-model = SentenceTransformer('all-MiniLM-L6-v2')
 
 
 def run_retrieval_pipeline(
     resume_path: str = "data/NISHITH_KASHIMALLA_CV.pdf",
     top_k: int = 10,
-    seniority: str = None,
-    required_skills: list = None
-):
+    seniority: str | None = None,
+    required_skills: list[str] | None = None,
+) -> None:
     """
     Full Week 2 retrieval pipeline:
     1. Load resume
@@ -38,7 +36,7 @@ def run_retrieval_pipeline(
     # STEP 2: Semantic Matching
     # -------------------------
     print("\n[ STEP 2 ] Finding top matching jobs...")
-    resume_embedding = model.encode(resume_text).tolist()
+    resume_embedding = get_embedding_model().encode(resume_text).tolist()
 
     response = supabase.rpc("match_jobs", {
         "query_embedding": resume_embedding,

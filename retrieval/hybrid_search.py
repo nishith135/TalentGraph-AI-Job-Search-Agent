@@ -1,15 +1,15 @@
-from sentence_transformers import SentenceTransformer
-from ingestion.database import supabase
+from typing import Any
 
-model = SentenceTransformer('all-MiniLM-L6-v2')
+from ingestion.database import supabase
+from retrieval.embedding_model import get_embedding_model
 
 def hybrid_search(
     query: str,
     top_k: int = 5,
-    seniority: str = None,
-    location: str = None,
-    required_skills: list = None
-):
+    seniority: str | None = None,
+    location: str | None = None,
+    required_skills: list[str] | None = None,
+) -> list[dict[str, Any]]:
     """
     Semantic search with optional metadata filters.
     - seniority: 'junior', 'mid-level', or 'senior'
@@ -20,7 +20,7 @@ def hybrid_search(
     print(f"Filters — Seniority: {seniority}, Location: {location}, Skills: {required_skills}")
 
     # Step 1: Embed the query
-    query_embedding = model.encode(query).tolist()
+    query_embedding = get_embedding_model().encode(query).tolist()
 
     # Step 2: Start with semantic search results (fetch more than top_k to allow for filtering)
     response = supabase.rpc("match_jobs", {

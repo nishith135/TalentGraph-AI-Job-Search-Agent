@@ -1,12 +1,11 @@
-from sentence_transformers import SentenceTransformer
 from ingestion.database import supabase
 from extraction.skill_extractor import extract_skills_keyword_matching
 import pdfplumber
 from pathlib import Path
 from collections import Counter
 import sys
+from retrieval.embedding_model import get_embedding_model
 
-model = SentenceTransformer('all-MiniLM-L6-v2')
 
 def extract_skills_section(resume_text: str) -> str:
     """
@@ -42,7 +41,7 @@ def extract_skills_section(resume_text: str) -> str:
     return skills_text
 
 
-def extract_resume_skills(resume_text: str) -> set:
+def extract_resume_skills(resume_text: str) -> set[str]:
     """
     Extract skills from the SKILLS section only.
     """
@@ -66,7 +65,9 @@ def load_resume_text(path: str) -> str:
                 text += page_text + "\n"
     return text.strip()
 
-def run_gap_analysis(resume_path: str = "data/NISHITH_KASHIMALLA_CV.pdf", top_k: int = 10):
+def run_gap_analysis(
+    resume_path: str = "data/NISHITH_KASHIMALLA_CV.pdf", top_k: int = 10
+) -> None:
     """
     Compare resume skills against top matching job requirements.
     """
@@ -78,7 +79,7 @@ def run_gap_analysis(resume_path: str = "data/NISHITH_KASHIMALLA_CV.pdf", top_k:
 
     # Step 2: Embed resume + fetch top matching jobs
     print("Fetching top matching jobs...")
-    resume_embedding = model.encode(resume_text).tolist()
+    resume_embedding = get_embedding_model().encode(resume_text).tolist()
     response = supabase.rpc("match_jobs", {
         "query_embedding": resume_embedding,
         "match_count": top_k

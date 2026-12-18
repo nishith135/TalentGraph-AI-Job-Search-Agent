@@ -1,9 +1,9 @@
-from sentence_transformers import SentenceTransformer
+from typing import Any
+
 from ingestion.database import supabase
 from agents.state import TalentGraphState
 from agents.tracer import get_tracer
-
-model = SentenceTransformer('all-MiniLM-L6-v2')
+from retrieval.embedding_model import get_embedding_model
 
 
 def retrieval_agent(state: TalentGraphState) -> TalentGraphState:
@@ -28,7 +28,7 @@ def retrieval_agent(state: TalentGraphState) -> TalentGraphState:
     search_text = _build_search_text(filters)
     print(f"  Search text    : '{search_text}'")
 
-    query_embedding = model.encode(search_text).tolist()
+    query_embedding = get_embedding_model().encode(search_text).tolist()
 
     response = supabase.rpc("match_jobs", {
         "query_embedding": query_embedding,
@@ -59,7 +59,7 @@ def retrieval_agent(state: TalentGraphState) -> TalentGraphState:
     return {**state, "retrieved_jobs": filtered_jobs}
 
 
-def _build_search_text(filters: dict) -> str:
+def _build_search_text(filters: dict[str, Any]) -> str:
     parts = []
     if filters.get("seniority"):
         parts.append(filters["seniority"])
@@ -71,8 +71,14 @@ def _build_search_text(filters: dict) -> str:
     return " ".join(parts) if parts else "software developer"
 
 
-def _apply_filters(jobs, seniority, location, required_skills, top_k):
-    filtered = []
+def _apply_filters(
+    jobs: list[dict[str, Any]],
+    seniority: str | None,
+    location: str | None,
+    required_skills: list[str],
+    top_k: int,
+) -> list[dict[str, Any]]:
+    filtered: list[dict[str, Any]] = []
     for job in jobs:
         if seniority and job.get("extracted_seniority") != seniority:
             continue
