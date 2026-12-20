@@ -78,7 +78,8 @@ class TailoredResumeInput(_StrictModel):
 
     @model_validator(mode="after")
     def reject_skill_gaps_in_resume(self) -> "TailoredResumeInput":
-        content = f"{self.tailored_summary}\n{'\n'.join(self.tailored_bullets)}"
+        joined_bullets = "\n".join(self.tailored_bullets)
+        content = f"{self.tailored_summary}\n{joined_bullets}"
         normalized_content = re.sub(r"[^a-z0-9]+", " ", content.lower())
         for gap in self.skill_gaps:
             normalized_gap = re.sub(r"[^a-z0-9]+", " ", gap.lower()).strip()

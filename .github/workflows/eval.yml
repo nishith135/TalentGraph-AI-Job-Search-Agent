@@ -28,6 +28,7 @@ jobs:
         env:
           HF_HUB_OFFLINE: "1"
           TRANSFORMERS_OFFLINE: "1"
+          TALENTGRAPH_TEST_OFFLINE: "1"
         run: python -m pytest -q
 
       - name: Validate golden dataset
