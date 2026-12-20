@@ -1,10 +1,20 @@
 import os
 import tempfile
 from typing import Optional
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from agents.graph import build_graph
 from agents.tracer import get_tracer
+from application.api_models import (
+    ApplicationApprovalResponse,
+    ApplicationErrorResponse,
+    ApplicationProposalResponse,
+    PrepareApplicationRequest,
+    SendApplicationRequest,
+    SendApplicationResponse,
+)
+from application.errors import ApplicationError
+from application.sending import InMemoryApplicationService
 
 app = FastAPI(
     title="TalentGraph API",
@@ -23,11 +33,119 @@ app.add_middleware(
 
 # Compile graph once for performance across requests
 graph_app = build_graph()
+application_service = InMemoryApplicationService()
+
+_APPLICATION_ERROR_STATUS: dict[str, int] = {
+    "not_found": status.HTTP_404_NOT_FOUND,
+    "duplicate_proposal": status.HTTP_409_CONFLICT,
+    "duplicate_send": status.HTTP_409_CONFLICT,
+    "approval_required": status.HTTP_409_CONFLICT,
+    "invalid_transition": status.HTTP_409_CONFLICT,
+    "real_delivery_disabled": status.HTTP_409_CONFLICT,
+    "send_failed": status.HTTP_502_BAD_GATEWAY,
+}
+
+_APPLICATION_ERROR_MESSAGES: dict[str, str] = {
+    "not_found": "Application proposal was not found.",
+    "duplicate_proposal": "An equivalent application proposal already exists.",
+    "duplicate_send": "This application has already been sent.",
+    "approval_required": "The exact proposal must be approved before sending.",
+    "invalid_transition": "This proposal cannot be changed in its current state.",
+    "real_delivery_disabled": "External email delivery is disabled for this workflow.",
+    "send_failed": "The application message could not be rendered.",
+    "invalid_recipient": "A single valid application recipient is required.",
+    "missing_recipient": "A single valid application recipient is required.",
+    "ambiguous_recipient": "A single valid application recipient is required.",
+    "invalid_tailored_resume": "The tailored resume data is invalid.",
+    "invalid_job": "A matched job is required.",
+    "missing_resume": "A tailored resume reference is required.",
+    "incomplete_job": "The matched job is missing required fields.",
+    "resume_mismatch": "The tailored resume does not match the matched job.",
+    "invalid_proposal": "The application proposal data is invalid.",
+}
+
+
+def _raise_application_http_error(error: ApplicationError) -> None:
+    code = error.code if error.code in _APPLICATION_ERROR_MESSAGES else "application_error"
+    message = _APPLICATION_ERROR_MESSAGES.get(code, "The application request could not be completed.")
+    raise HTTPException(
+        status_code=_APPLICATION_ERROR_STATUS.get(code, status.HTTP_422_UNPROCESSABLE_CONTENT),
+        detail=ApplicationErrorResponse(code=code, message=message).model_dump(),
+    ) from None
 
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.post(
+    "/applications/prepare",
+    response_model=ApplicationProposalResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def prepare_application(request: PrepareApplicationRequest) -> ApplicationProposalResponse:
+    """Create a ready-for-review proposal without sending anything."""
+    try:
+        proposal = application_service.prepare(
+            request.job,
+            request.tailored_resume,
+            request.resume_path,
+        )
+    except ApplicationError as error:
+        _raise_application_http_error(error)
+    return ApplicationProposalResponse.from_proposal(proposal)
+
+
+@app.get(
+    "/applications/{proposal_id}",
+    response_model=ApplicationProposalResponse,
+)
+def get_application(proposal_id: str) -> ApplicationProposalResponse:
+    try:
+        proposal = application_service.get(proposal_id)
+    except ApplicationError as error:
+        _raise_application_http_error(error)
+    return ApplicationProposalResponse.from_proposal(proposal)
+
+
+@app.post(
+    "/applications/{proposal_id}/approve",
+    response_model=ApplicationApprovalResponse,
+)
+def approve_application(proposal_id: str) -> ApplicationApprovalResponse:
+    try:
+        approval = application_service.approve(proposal_id)
+    except ApplicationError as error:
+        _raise_application_http_error(error)
+    return ApplicationApprovalResponse.from_approval(approval)
+
+
+@app.post(
+    "/applications/{proposal_id}/send",
+    response_model=SendApplicationResponse,
+)
+def send_application(
+    proposal_id: str,
+    request: SendApplicationRequest = SendApplicationRequest(),
+) -> SendApplicationResponse:
+    try:
+        result = application_service.send(proposal_id, dry_run=request.dry_run)
+    except ApplicationError as error:
+        _raise_application_http_error(error)
+    return SendApplicationResponse.from_result(result)
+
+
+@app.post(
+    "/applications/{proposal_id}/cancel",
+    response_model=ApplicationProposalResponse,
+)
+def cancel_application(proposal_id: str) -> ApplicationProposalResponse:
+    try:
+        proposal = application_service.cancel(proposal_id)
+    except ApplicationError as error:
+        _raise_application_http_error(error)
+    return ApplicationProposalResponse.from_proposal(proposal)
 
 
 @app.post("/run")
