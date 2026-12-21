@@ -34,6 +34,81 @@ jobs:
       - name: Validate golden dataset
         run: python -m eval.check_dataset
 
+  postgres:
+    name: Local PostgreSQL smoke tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: talentgraph
+          POSTGRES_USER: talentgraph
+          POSTGRES_PASSWORD: talentgraph_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U talentgraph -d talentgraph"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://talentgraph:talentgraph_ci@localhost:5432/talentgraph
+      JWT_SECRET: ci-only-secret-for-local-postgres-tests
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.11"
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --yes postgresql-client
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Apply native PostgreSQL migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/001_wave3_local_postgres.sql
+
+      - name: Verify pgvector and native schema
+        run: |
+          test "$(psql "$DATABASE_URL" -Atc "SELECT extname FROM pg_extension WHERE extname = 'vector'")" = "vector"
+          test "$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM (VALUES ('job_postings'::regclass), ('app_users'::regclass), ('candidate_profiles'::regclass), ('applications'::regclass), ('application_events'::regclass)) AS required_tables(name)")" = "5"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+            SELECT to_regclass('public.job_postings') AS job_postings,
+                   to_regclass('public.app_users') AS app_users,
+                   to_regclass('public.candidate_profiles') AS candidate_profiles,
+                   to_regclass('public.applications') AS applications,
+                   to_regclass('public.application_events') AS application_events;
+          "
+
+      - name: Exercise the live PostgreSQL adapter
+        run: |
+          python - <<'PY'
+          from db.postgres import PostgresClient
+
+          client = PostgresClient("postgresql://talentgraph:talentgraph_ci@localhost:5432/talentgraph")
+          rows = client.table("job_postings").select("id").limit(1).execute().data
+          assert isinstance(rows, list)
+          matches = client.rpc(
+              "match_jobs",
+              {"query_embedding": [0.0] * 384, "match_count": 1},
+          ).execute().data
+          assert isinstance(matches, list)
+          PY
+
+      - name: Run PostgreSQL adapter and persistence smoke tests
+        env:
+          TALENTGRAPH_TEST_OFFLINE: "1"
+        run: python -m pytest -q tests/test_postgres_adapter.py tests/test_application_persistence.py
+
+      - name: Run rollback-only local database smoke test
+        run: python scripts/smoke_local_postgres.py
+
   integration:
     name: Live integration eval
     if: github.event_name == 'workflow_dispatch'

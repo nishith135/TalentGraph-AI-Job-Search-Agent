@@ -49,6 +49,20 @@ Set `JWT_SECRET` to a random development-only value before issuing tokens. Do no
 expose the default development password outside the local machine, and do not use
 this compose configuration for production.
 
+## CI verification
+
+GitHub Actions runs a separate PostgreSQL smoke-test job using the
+`pgvector/pgvector:pg16` service image. The job creates a clean database,
+applies the native migration, verifies the `vector` extension and core tables,
+and runs the PostgreSQL adapter and persistence tests. It uses CI-only
+`DATABASE_URL` and `JWT_SECRET` values and does not require Supabase secrets.
+The job also executes a real `PostgresClient` table query and `match_jobs` call
+against the freshly migrated service.
+
+The existing offline unit job and manually triggered live integration job remain
+separate. The live integration job still uses its explicitly configured
+Supabase/Ollama secrets until that evaluation path is migrated independently.
+
 ## Stop and reset
 
 Stop while preserving data:
