@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from threading import RLock
+from typing import Any
 
 from application.errors import ApplicationError
 from application.models import (
@@ -12,6 +13,8 @@ from application.models import (
     SendResult,
 )
 from application.proposals import prepare_proposal
+from application.auth import AuthenticatedUser
+from application.repository import ApplicationRepository, InMemoryApplicationRepository
 
 
 class DryRunEmailSender:
@@ -96,3 +99,42 @@ class InMemoryApplicationService:
             self._sent_keys.add(proposal.idempotency_key)
             self._proposals[proposal_id] = proposal.model_copy(update={"status": ApplicationStatus.SENT})
             return result
+
+
+class ApplicationService:
+    """Application workflow that derives every write scope from the verified user."""
+
+    def __init__(self, repository: ApplicationRepository | None = None) -> None:
+        self._repository = repository or InMemoryApplicationRepository()
+
+    def prepare(
+        self,
+        user: AuthenticatedUser,
+        job: Mapping[str, object],
+        tailored_resume: Mapping[str, object],
+        resume_path: str,
+        resume_sha256: str,
+    ) -> ApplicationProposal:
+        return self._repository.prepare(
+            user,
+            prepare_proposal(job, tailored_resume, resume_path),
+            resume_sha256,
+        )
+
+    def get(self, user: AuthenticatedUser, proposal_id: str) -> ApplicationProposal:
+        return self._repository.get(user, proposal_id)
+
+    def approve(self, user: AuthenticatedUser, proposal_id: str) -> ApplicationApproval:
+        return self._repository.approve(user, proposal_id)
+
+    def cancel(self, user: AuthenticatedUser, proposal_id: str) -> ApplicationProposal:
+        return self._repository.cancel(user, proposal_id)
+
+    def send(self, user: AuthenticatedUser, proposal_id: str, *, dry_run: bool = True) -> SendResult:
+        if dry_run is not True:
+            raise ApplicationError("real_delivery_disabled", "External email delivery is disabled for this workflow.")
+        result: Any = self._repository.send(user, proposal_id)
+        proposal = result["proposal"] if isinstance(result, dict) and "proposal" in result else None
+        if proposal is None:
+            proposal = self._repository.get(user, proposal_id)
+        return DryRunEmailSender().send(proposal)

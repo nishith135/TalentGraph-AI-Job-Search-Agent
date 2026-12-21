@@ -26,6 +26,7 @@ class PrepareApplicationRequest(_StrictApiModel):
     job: dict[str, Any]
     tailored_resume: TailoredResumeInput
     resume_path: str = Field(min_length=1, max_length=2048)
+    resume_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class SendApplicationRequest(_StrictApiModel):

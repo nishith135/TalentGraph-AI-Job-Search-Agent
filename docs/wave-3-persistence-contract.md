@@ -1,6 +1,6 @@
 # TalentGraph Wave 3.0 Persistence Contract
 
-Status: proposal only. This document does not authorize a Supabase migration, policy change, or application-code change.
+Status: approved for Wave 3.1 implementation. The additive migration and ownership boundary described here are authorized; live application to a shared Supabase project still requires the deployment smoke test and rollback rehearsal below.
 
 ## Goal and boundaries
 

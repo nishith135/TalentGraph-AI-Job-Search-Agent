@@ -1,7 +1,7 @@
 import os
 import tempfile
 from typing import Optional
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, status
+from fastapi import Depends, FastAPI, UploadFile, File, Form, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,7 +16,9 @@ from application.api_models import (
     SendApplicationResponse,
 )
 from application.errors import ApplicationError
-from application.sending import InMemoryApplicationService
+from application.auth import AuthenticatedUser, get_current_user
+from application.sending import ApplicationService
+from application.repository import SupabaseApplicationRepository
 
 app = FastAPI(
     title="TalentGraph API",
@@ -53,7 +55,7 @@ async def validation_error_handler(
 
 # Compile graph once for performance across requests
 graph_app = build_graph()
-application_service = InMemoryApplicationService()
+application_service = ApplicationService(repository=SupabaseApplicationRepository())
 
 _APPLICATION_ERROR_STATUS: dict[str, int] = {
     "not_found": status.HTTP_404_NOT_FOUND,
@@ -63,6 +65,11 @@ _APPLICATION_ERROR_STATUS: dict[str, int] = {
     "invalid_transition": status.HTTP_409_CONFLICT,
     "real_delivery_disabled": status.HTTP_409_CONFLICT,
     "send_failed": status.HTTP_502_BAD_GATEWAY,
+    "transition_failed": status.HTTP_409_CONFLICT,
+    "persistence_error": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "idempotency_conflict": status.HTTP_409_CONFLICT,
+    "managed_resume_required": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "invalid_user": status.HTTP_401_UNAUTHORIZED,
 }
 
 _APPLICATION_ERROR_MESSAGES: dict[str, str] = {
@@ -82,6 +89,11 @@ _APPLICATION_ERROR_MESSAGES: dict[str, str] = {
     "incomplete_job": "The matched job is missing required fields.",
     "resume_mismatch": "The tailored resume does not match the matched job.",
     "invalid_proposal": "The application proposal data is invalid.",
+    "transition_failed": "The application transition could not be completed.",
+    "persistence_error": "Application persistence is unavailable.",
+    "idempotency_conflict": "The idempotency key is already in use.",
+    "managed_resume_required": "A managed resume reference is required.",
+    "invalid_user": "Authentication is required.",
 }
 
 
@@ -104,13 +116,18 @@ def health():
     response_model=ApplicationProposalResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def prepare_application(request: PrepareApplicationRequest) -> ApplicationProposalResponse:
+def prepare_application(
+    request: PrepareApplicationRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> ApplicationProposalResponse:
     """Create a ready-for-review proposal without sending anything."""
     try:
         proposal = application_service.prepare(
+            user,
             request.job,
             request.tailored_resume,
             request.resume_path,
+            request.resume_sha256,
         )
     except ApplicationError as error:
         _raise_application_http_error(error)
@@ -121,9 +138,12 @@ def prepare_application(request: PrepareApplicationRequest) -> ApplicationPropos
     "/applications/{proposal_id}",
     response_model=ApplicationProposalResponse,
 )
-def get_application(proposal_id: str) -> ApplicationProposalResponse:
+def get_application(
+    proposal_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> ApplicationProposalResponse:
     try:
-        proposal = application_service.get(proposal_id)
+        proposal = application_service.get(user, proposal_id)
     except ApplicationError as error:
         _raise_application_http_error(error)
     return ApplicationProposalResponse.from_proposal(proposal)
@@ -133,9 +153,12 @@ def get_application(proposal_id: str) -> ApplicationProposalResponse:
     "/applications/{proposal_id}/approve",
     response_model=ApplicationApprovalResponse,
 )
-def approve_application(proposal_id: str) -> ApplicationApprovalResponse:
+def approve_application(
+    proposal_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> ApplicationApprovalResponse:
     try:
-        approval = application_service.approve(proposal_id)
+        approval = application_service.approve(user, proposal_id)
     except ApplicationError as error:
         _raise_application_http_error(error)
     return ApplicationApprovalResponse.from_approval(approval)
@@ -148,9 +171,10 @@ def approve_application(proposal_id: str) -> ApplicationApprovalResponse:
 def send_application(
     proposal_id: str,
     request: SendApplicationRequest = SendApplicationRequest(),
+    user: AuthenticatedUser = Depends(get_current_user),
 ) -> SendApplicationResponse:
     try:
-        result = application_service.send(proposal_id, dry_run=request.dry_run)
+        result = application_service.send(user, proposal_id, dry_run=request.dry_run)
     except ApplicationError as error:
         _raise_application_http_error(error)
     return SendApplicationResponse.from_result(result)
@@ -160,9 +184,12 @@ def send_application(
     "/applications/{proposal_id}/cancel",
     response_model=ApplicationProposalResponse,
 )
-def cancel_application(proposal_id: str) -> ApplicationProposalResponse:
+def cancel_application(
+    proposal_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> ApplicationProposalResponse:
     try:
-        proposal = application_service.cancel(proposal_id)
+        proposal = application_service.cancel(user, proposal_id)
     except ApplicationError as error:
         _raise_application_http_error(error)
     return ApplicationProposalResponse.from_proposal(proposal)
@@ -171,8 +198,10 @@ def cancel_application(proposal_id: str) -> ApplicationProposalResponse:
 @app.post("/run")
 async def run(
     query: str = Form(..., description="Job search query in plain English"),
-    resume: Optional[UploadFile] = File(None, description="Candidate resume PDF file")
+    resume: Optional[UploadFile] = File(None, description="Candidate resume PDF file"),
+    user: AuthenticatedUser = Depends(get_current_user),
 ):
+    del user
     temp_resume_path = None
     try:
         if resume and resume.filename:
@@ -191,7 +220,7 @@ async def run(
         tracer = get_tracer()
         trace = tracer.trace(
             name="talentgraph-api-run",
-            input={"query": query, "resume": resume_path},
+            input={"query": query, "resume_uploaded": bool(resume)},
             metadata={"source": "api"}
         ) if (tracer and hasattr(tracer, "trace")) else None
 
@@ -238,8 +267,11 @@ async def run(
             "critique_feedback": result.get("critique_feedback", ""),
             "final_output": result.get("final_output", "")
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"code": "run_failed", "message": "The job search could not be completed."},
+        ) from None
     finally:
         # Clean up temporary file
         if temp_resume_path and os.path.exists(temp_resume_path):

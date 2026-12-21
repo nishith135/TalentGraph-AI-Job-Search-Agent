@@ -4,13 +4,24 @@ import pytest
 from fastapi.testclient import TestClient
 
 import api.main as api_module
-from application.sending import InMemoryApplicationService
+from application.auth import AuthenticatedUser, get_current_user
+from application.sending import ApplicationService
+from application.repository import InMemoryApplicationRepository
 
 
 @pytest.fixture()
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setattr(api_module, "application_service", InMemoryApplicationService())
-    return TestClient(api_module.app)
+    monkeypatch.setattr(
+        api_module,
+        "application_service",
+        ApplicationService(repository=InMemoryApplicationRepository()),
+    )
+    api_module.app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        user_id="00000000-0000-0000-0000-000000000001",
+        access_token="test-user-a-token",
+    )
+    yield TestClient(api_module.app)
+    api_module.app.dependency_overrides.clear()
 
 
 def _payload() -> dict[str, object]:
@@ -31,6 +42,7 @@ def _payload() -> dict[str, object]:
             "skill_gaps": ["Django"],
         },
         "resume_path": "managed://resume-api-1.pdf",
+        "resume_sha256": "a" * 64,
     }
 
 
@@ -94,3 +106,75 @@ def test_extra_request_fields_are_rejected(client: TestClient) -> None:
     payload["secret"] = "should not be accepted"
     response = client.post("/applications/prepare", json=payload)
     assert response.status_code == 422
+
+
+def test_resume_fingerprint_is_required_and_validated(client: TestClient) -> None:
+    payload = _payload()
+    del payload["resume_sha256"]
+    assert client.post("/applications/prepare", json=payload).status_code == 422
+
+    payload = _payload()
+    payload["resume_sha256"] = "not-a-sha256"
+    assert client.post("/applications/prepare", json=payload).status_code == 422
+
+
+def test_run_requires_authentication() -> None:
+    api_module.app.dependency_overrides.clear()
+    response = TestClient(api_module.app).post("/run", data={"query": "backend engineer"})
+    assert response.status_code == 401
+
+
+def test_missing_authentication_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    api_module.app.dependency_overrides.clear()
+    response = TestClient(api_module.app).get("/applications/does-not-exist")
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": {"code": "unauthorized", "message": "Authentication is required."}
+    }
+
+
+def test_invalid_authentication_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    from application import auth as auth_module
+
+    class RejectingVerifier:
+        def verify(self, access_token: str) -> AuthenticatedUser:
+            raise auth_module.AuthenticationError("bad token")
+
+    monkeypatch.setattr(auth_module, "auth_verifier", RejectingVerifier())
+    api_module.app.dependency_overrides.clear()
+    response = TestClient(api_module.app).get(
+        "/applications/does-not-exist",
+        headers={"Authorization": "Bearer invalid"},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "unauthorized"
+
+
+def test_cross_user_access_is_not_disclosed(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    prepared = client.post("/applications/prepare", json=_payload()).json()
+    proposal_id = prepared["proposal_id"]
+    api_module.app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        user_id="00000000-0000-0000-0000-000000000002",
+        access_token="test-user-b-token",
+    )
+    response = client.get(f"/applications/{proposal_id}")
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "not_found"
+    assert client.post(f"/applications/{proposal_id}/approve").status_code == 404
+
+
+def test_idempotent_prepare_returns_same_owned_proposal(client: TestClient) -> None:
+    first = client.post("/applications/prepare", json=_payload())
+    second = client.post("/applications/prepare", json=_payload())
+    assert first.status_code == second.status_code == 201
+    assert first.json()["proposal_id"] == second.json()["proposal_id"]
+
+
+def test_idempotency_is_scoped_to_owner(client: TestClient) -> None:
+    first = client.post("/applications/prepare", json=_payload()).json()
+    api_module.app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        user_id="00000000-0000-0000-0000-000000000002",
+        access_token="test-user-b-token",
+    )
+    second = client.post("/applications/prepare", json=_payload()).json()
+    assert first["proposal_id"] != second["proposal_id"]
