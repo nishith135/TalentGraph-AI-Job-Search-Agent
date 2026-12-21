@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="TalentGraph neutral dashboard baseline prototype" />
+    <title>TalentGraph · Neutral baseline</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Primary navigation">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">TG</div>
+          <div>
+            <strong>TalentGraph</strong>
+            <span>Candidate workspace</span>
+          </div>
+        </div>
+
+        <nav class="nav-stack">
+          <button class="nav-item is-active" data-view="overview" aria-current="page">
+            <span aria-hidden="true">⌂</span><span>Overview</span>
+          </button>
+          <button class="nav-item" data-view="jobs"><span aria-hidden="true">⌕</span><span>Find roles</span></button>
+          <button class="nav-item" data-view="applications"><span aria-hidden="true">▤</span><span>Applications</span><span class="nav-count">4</span></button>
+          <button class="nav-item" data-view="profile"><span aria-hidden="true">◎</span><span>Profile & resume</span></button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="sync-note"><span class="status-dot"></span><span>Local workspace</span></div>
+          <button class="user-card" type="button" aria-label="Open account menu">
+            <span class="avatar">NS</span>
+            <span><strong>Nishi Sharma</strong><small>nishi@example.com</small></span>
+            <span class="chevron" aria-hidden="true">⌄</span>
+          </button>
+        </div>
+      </aside>
+
+      <main id="main-content" class="main-content">
+        <header class="topbar">
+          <button class="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+          <div class="breadcrumbs"><span>Workspace</span><span aria-hidden="true">/</span><strong id="page-title">Overview</strong></div>
+          <div class="topbar-actions">
+            <button class="icon-button" type="button" aria-label="Notifications">◌<span class="notification-dot"></span></button>
+            <button class="help-button" type="button">Help</button>
+          </div>
+        </header>
+
+        <div class="content-wrap">
+          <section class="view is-visible" data-view-panel="overview" aria-labelledby="overview-heading">
+            <div class="page-heading">
+              <div><p class="eyebrow">Monday, 22 December 2026</p><h1 id="overview-heading">Good morning, Nishi.</h1><p class="lede">A focused view of your search and next best actions.</p></div>
+              <button class="button button-primary" data-go="jobs">Find new roles <span aria-hidden="true">→</span></button>
+            </div>
+
+            <div class="metric-grid" aria-label="Application summary">
+              <article class="metric-card"><span class="metric-label">Strong matches</span><strong>12</strong><span class="metric-meta positive">↑ 3 this week</span></article>
+              <article class="metric-card"><span class="metric-label">In progress</span><strong>4</strong><span class="metric-meta">Across 3 companies</span></article>
+              <article class="metric-card"><span class="metric-label">Response rate</span><strong>28%</strong><span class="metric-meta">Based on 14 applications</span></article>
+              <article class="metric-card"><span class="metric-label">Profile readiness</span><strong>86%</strong><span class="metric-meta positive">Ready to apply</span></article>
+            </div>
+
+            <div class="dashboard-grid">
+              <section class="panel recommendation-panel" aria-labelledby="recommendations-heading">
+                <div class="panel-header"><div><h2 id="recommendations-heading">Recommended for you</h2><p>Roles that align with your current profile.</p></div><button class="text-button" data-go="jobs">View all <span aria-hidden="true">→</span></button></div>
+                <div class="role-list">
+                  <article class="role-row"><div class="company-logo company-logo-blue">V</div><div class="role-main"><div class="role-title-line"><h3>Senior Product Engineer</h3><span class="match-badge">94% match</span></div><p>Vercel · Remote · Full-time</p><div class="tag-list"><span>TypeScript</span><span>React</span><span>Systems design</span></div></div><button class="bookmark" type="button" aria-label="Save Senior Product Engineer">♡</button></article>
+                  <article class="role-row"><div class="company-logo company-logo-ink">N</div><div class="role-main"><div class="role-title-line"><h3>Staff Frontend Engineer</h3><span class="match-badge">91% match</span></div><p>Notion · New York / Hybrid · Full-time</p><div class="tag-list"><span>React</span><span>Design systems</span><span>Mentoring</span></div></div><button class="bookmark is-saved" type="button" aria-label="Unsave Staff Frontend Engineer">♥</button></article>
+                  <article class="role-row"><div class="company-logo company-logo-orange">L</div><div class="role-main"><div class="role-title-line"><h3>Product Engineer, Growth</h3><span class="match-badge">88% match</span></div><p>Linear · Remote · Full-time</p><div class="tag-list"><span>React</span><span>Node.js</span><span>Experimentation</span></div></div><button class="bookmark" type="button" aria-label="Save Product Engineer, Growth">♡</button></article>
+                </div>
+              </section>
+
+              <section class="panel activity-panel" aria-labelledby="activity-heading">
+                <div class="panel-header"><div><h2 id="activity-heading">Recent activity</h2><p>Your latest workspace events.</p></div><button class="text-button" data-go="applications">History <span aria-hidden="true">→</span></button></div>
+                <ol class="activity-list">
+                  <li><span class="activity-icon activity-icon-blue">✓</span><div><strong>Application approved</strong><p>Frontend Engineer · Atlassian</p><time>Today, 9:42 AM</time></div></li>
+                  <li><span class="activity-icon activity-icon-gray">✦</span><div><strong>Resume tailored</strong><p>Senior Product Engineer · Vercel</p><time>Yesterday, 4:18 PM</time></div></li>
+                  <li><span class="activity-icon activity-icon-amber">!</span><div><strong>Skill gap identified</strong><p>GraphQL · Staff Engineer search</p><time>Yesterday, 10:06 AM</time></div></li>
+                  <li><span class="activity-icon activity-icon-gray">⌕</span><div><strong>Search refreshed</strong><p>12 new roles matched your profile</p><time>Dec 19, 2:15 PM</time></div></li>
+                </ol>
+              </section>
+            </div>
+          </section>
+
+          <section class="view" data-view-panel="jobs" aria-labelledby="jobs-heading">
+            <div class="page-heading"><div><p class="eyebrow">Explore opportunities</p><h1 id="jobs-heading">Find your next role.</h1><p class="lede">Search the roles that best fit your experience and goals.</p></div></div>
+            <div class="search-bar panel"><label class="search-input"><span aria-hidden="true">⌕</span><input id="job-search" type="search" placeholder="Search roles, companies, or skills" /></label><select id="location-filter" aria-label="Filter by location"><option value="all">All locations</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option></select><button class="button button-primary" type="button" id="search-button">Search</button></div>
+            <div class="results-toolbar"><span><strong id="result-count">12 roles</strong> matched your profile</span><button class="sort-button" type="button">Best match <span aria-hidden="true">⌄</span></button></div>
+            <div class="jobs-grid" id="jobs-grid"></div>
+          </section>
+
+          <section class="view" data-view-panel="applications" aria-labelledby="applications-heading">
+            <div class="page-heading"><div><p class="eyebrow">Your pipeline</p><h1 id="applications-heading">Applications</h1><p class="lede">Keep every application moving with a clear next step.</p></div><button class="button button-primary" data-go="jobs">Add application <span aria-hidden="true">+</span></button></div>
+            <div class="tabs" role="tablist" aria-label="Application status"><button class="tab is-active" role="tab" aria-selected="true" data-status="all">All <span>4</span></button><button class="tab" role="tab" aria-selected="false" data-status="review">Needs review <span>1</span></button><button class="tab" role="tab" aria-selected="false" data-status="approved">Approved <span>1</span></button><button class="tab" role="tab" aria-selected="false" data-status="sent">Simulated sent <span>2</span></button></div>
+            <div class="application-table panel"><div class="table-head"><span>Role</span><span>Company</span><span>Match</span><span>Status</span><span>Updated</span><span></span></div><div id="application-rows"></div></div>
+          </section>
+
+          <section class="view" data-view-panel="profile" aria-labelledby="profile-heading">
+            <div class="page-heading"><div><p class="eyebrow">Your foundation</p><h1 id="profile-heading">Profile & resume</h1><p class="lede">Keep your source profile sharp so every match gets better.</p></div><button class="button button-secondary" type="button">Edit profile</button></div>
+            <div class="profile-grid"><section class="panel profile-card"><div class="profile-header"><div class="avatar avatar-large">NS</div><div><h2>Nishi Sharma</h2><p>Product-minded software engineer</p><span class="status-pill status-ready"><span class="status-dot"></span> Profile ready</span></div></div><div class="profile-details"><div><span>Location</span><strong>Bengaluru, India</strong></div><div><span>Experience</span><strong>7 years</strong></div><div><span>Target roles</span><strong>Product engineering</strong></div></div></section><section class="panel"><div class="panel-header"><div><h2>Source resume</h2><p>Used as the basis for tailored applications.</p></div><span class="file-type">PDF</span></div><div class="resume-file"><span class="document-icon" aria-hidden="true">▤</span><div><strong>nishi-sharma-resume.pdf</strong><span>Updated Dec 18, 2026 · 284 KB</span></div><button class="text-button" type="button">Replace</button></div><div class="readiness"><div><span>Profile readiness</span><strong>86%</strong></div><div class="progress-track"><span style="width: 86%"></span></div><p>One improvement: add a measurable outcome to your latest role.</p></div></section></div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <div class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TalentGraph — Signal desk</title>
+  <style>
+    :root {
+      --ink: #161719; --muted: #74777d; --paper: #f3f1eb; --sheet: #fbfaf7;
+      --line: #dad8d1; --blue: #315dff; --blue-soft: #e6ebff; --coral: #ec765e;
+      --green: #27765b; --yellow: #f4d36d; --shadow: 0 18px 45px rgba(22,23,25,.08);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink); background: var(--paper); font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    body { margin: 0; min-width: 320px; background: var(--paper); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 3px solid #90a6ff; outline-offset: 3px; }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 82px minmax(0, 1fr); }
+    .rail { background: var(--ink); color: #fff; padding: 22px 14px; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+    .mark { width: 42px; height: 42px; display: grid; place-items: center; background: var(--yellow); color: var(--ink); font-weight: 900; border-radius: 13px 13px 13px 3px; letter-spacing: -2px; }
+    .rail-nav { display: grid; gap: 12px; width: 100%; }
+    .rail-btn { border: 0; border-radius: 12px; background: transparent; color: #a6a7ad; width: 100%; min-height: 48px; display: grid; place-items: center; font-size: 18px; transition: .2s ease; }
+    .rail-btn:hover, .rail-btn.active { background: #2e3034; color: #fff; }
+    .rail-spacer { flex: 1; }
+    .avatar { width: 38px; height: 38px; display: grid; place-items: center; background: #3c3f47; border-radius: 50%; font-size: 12px; font-weight: 800; }
+    .workspace { min-width: 0; padding: 28px clamp(18px, 4vw, 56px) 48px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 44px; }
+    .eyebrow { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    .topbar h1 { margin: 7px 0 0; font-size: clamp(26px, 3vw, 40px); letter-spacing: -.055em; line-height: 1; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .icon-button, .quiet-button { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px; padding: 10px 14px; }
+    .icon-button { width: 42px; padding: 10px 0; }
+    .status-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; display: inline-block; margin-right: 7px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 34px; align-items: start; }
+    .queue-head { display: flex; justify-content: space-between; align-items: end; gap: 14px; margin-bottom: 16px; }
+    .queue-head h2 { margin: 0; font-size: 20px; letter-spacing: -.03em; }
+    .queue-head p { color: var(--muted); margin: 5px 0 0; font-size: 13px; }
+    .search { position: relative; margin-bottom: 18px; }
+    .search input { width: 100%; border: 1px solid var(--line); background: var(--sheet); border-radius: 10px; padding: 14px 16px 14px 42px; color: var(--ink); }
+    .search span { position: absolute; left: 15px; top: 12px; color: var(--muted); font-size: 18px; }
+    .tabs { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 3px; margin-bottom: 16px; }
+    .tab { border: 0; background: transparent; color: var(--muted); border-bottom: 2px solid transparent; padding: 9px 12px; white-space: nowrap; font-weight: 750; font-size: 13px; }
+    .tab.active { color: var(--ink); border-bottom-color: var(--blue); }
+    .jobs { display: grid; gap: 9px; }
+    .job { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--sheet); border-radius: 12px; padding: 17px 18px; display: grid; grid-template-columns: 1fr auto; gap: 14px; transition: .2s ease; }
+    .job:hover, .job.selected { transform: translateY(-2px); box-shadow: var(--shadow); border-color: #a8b7f7; }
+    .job.selected { background: #fff; }
+    .company { color: var(--muted); font-size: 12px; font-weight: 750; margin-bottom: 7px; }
+    .job h3 { margin: 0 0 9px; font-size: 17px; letter-spacing: -.025em; }
+    .meta { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .score { color: var(--blue); background: var(--blue-soft); border-radius: 7px; padding: 6px 8px; font-size: 12px; font-weight: 850; align-self: start; }
+    .empty { display: none; padding: 40px 20px; color: var(--muted); border: 1px dashed var(--line); text-align: center; border-radius: 12px; }
+    .review { position: sticky; top: 24px; background: var(--ink); color: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 22px 65px rgba(22,23,25,.22); overflow: hidden; }
+    .review::before { content: ""; position: absolute; width: 180px; height: 180px; right: -70px; top: -80px; border-radius: 50%; background: var(--coral); opacity: .92; }
+    .review-top, .review-body { position: relative; }
+    .review-top { display: flex; justify-content: space-between; gap: 14px; align-items: start; margin-bottom: 38px; }
+    .review-label { color: #d5d7db; font-size: 11px; letter-spacing: .13em; text-transform: uppercase; font-weight: 850; }
+    .review h2 { margin: 7px 0 0; font-size: 24px; letter-spacing: -.05em; }
+    .queue-count { color: var(--ink); background: var(--yellow); border-radius: 50%; width: 34px; height: 34px; display: grid; place-items: center; font-weight: 900; }
+    .review-section { border-top: 1px solid #383a3f; padding: 18px 0; }
+    .review-section h3 { font-size: 12px; margin: 0 0 12px; color: #bfc1c7; text-transform: uppercase; letter-spacing: .11em; }
+    .role { font-size: 18px; font-weight: 800; margin-bottom: 5px; }
+    .company-light { color: #bfc1c7; font-size: 13px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { font-size: 11px; color: #d9deff; background: #272a37; border: 1px solid #484f70; border-radius: 999px; padding: 6px 9px; }
+    .gap-chip { color: #ffd9d1; background: #392725; border-color: #77473f; }
+    .resume { display: flex; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid #383a3f; border-radius: 9px; align-items: center; }
+    .resume strong { display: block; font-size: 13px; }
+    .resume span { color: #aeb0b7; font-size: 11px; }
+    .review-actions { display: grid; gap: 9px; margin-top: 4px; }
+    .primary, .secondary { border-radius: 9px; padding: 12px; font-weight: 850; border: 1px solid transparent; }
+    .primary { background: var(--yellow); color: var(--ink); }
+    .secondary { background: transparent; border-color: #55575d; color: #fff; }
+    .primary:hover, .secondary:hover { filter: brightness(.96); transform: translateY(-1px); }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 22px); opacity: 0; pointer-events: none; background: var(--ink); color: #fff; border: 1px solid #45474e; border-radius: 999px; padding: 12px 17px; font-size: 13px; transition: .25s ease; z-index: 5; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .review { position: static; } }
+    @media (max-width: 620px) { .app { grid-template-columns: 1fr; } .rail { position: sticky; top: 0; z-index: 3; flex-direction: row; height: 66px; padding: 10px 14px; justify-content: space-between; } .rail-nav { display: flex; width: auto; } .rail-btn { width: 42px; min-height: 42px; } .rail-spacer { display: none; } .workspace { padding: 22px 16px 36px; } .topbar { margin-bottom: 30px; align-items: start; } .top-actions .quiet-button { display: none; } .job { padding: 14px; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="rail" aria-label="Primary navigation">
+      <div class="mark" aria-label="TalentGraph">TG</div>
+      <nav class="rail-nav">
+        <button class="rail-btn active" aria-label="Signal desk" title="Signal desk">⌁</button>
+        <button class="rail-btn" aria-label="Applications" title="Applications">▤</button>
+        <button class="rail-btn" aria-label="Resume" title="Resume">▥</button>
+      </nav>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn" aria-label="Settings" title="Settings">⚙</button>
+      <div class="avatar" aria-label="Nishi profile">N</div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div><div class="eyebrow">Monday, 21 December</div><h1>Your signal desk</h1></div>
+        <div class="top-actions"><button class="quiet-button"><span class="status-dot"></span>Local mode</button><button class="icon-button" aria-label="Notifications">⌁</button></div>
+      </header>
+
+      <div class="layout">
+        <section aria-labelledby="queue-title">
+          <div class="queue-head"><div><h2 id="queue-title">The good stuff, sorted</h2><p>Curated matches from your latest profile signal.</p></div><span class="eyebrow" id="result-count">6 matches</span></div>
+          <div class="search"><span aria-hidden="true">⌕</span><label for="job-search" class="sr-only"></label><input id="job-search" type="search" placeholder="Search title, company, or skill" autocomplete="off" /></div>
+          <div class="tabs" role="tablist" aria-label="Job status filters">
+            <button class="tab active" role="tab" aria-selected="true" data-status="all">All signals</button>
+            <button class="tab" role="tab" aria-selected="false" data-status="new">New</button>
+            <button class="tab" role="tab" aria-selected="false" data-status="review">In review</button>
+            <button class="tab" role="tab" aria-selected="false" data-status="saved">Saved</button>
+          </div>
+          <div class="jobs" id="jobs"></div><div class="empty" id="empty">No signals match that search. Try a different title, company, or skill.</div>
+        </section>
+
+        <aside class="review" aria-labelledby="review-title">
+          <div class="review-top"><div><div class="review-label">Application review</div><h2 id="review-title">Ready when you are</h2></div><div class="queue-count" id="queue-count">3</div></div>
+          <div class="review-body">
+            <div class="review-section"><h3>Selected signal</h3><div class="role" id="review-role">Senior Product Designer</div><div class="company-light" id="review-company">Lattice / New York or remote</div></div>
+            <div class="review-section"><h3>Why it fits</h3><div class="chips" id="fit-chips"><span class="chip">Product systems</span><span class="chip">Figma</span><span class="chip">Research</span></div></div>
+            <div class="review-section"><h3>One gap to close</h3><div class="chips"><span class="chip gap-chip" id="gap-chip">B2B SaaS metrics</span></div></div>
+            <div class="review-section"><h3>Tailored resume</h3><div class="resume"><div><strong>nishi_product_v4.pdf</strong><span>Updated 4 min ago · 96% match</span></div><button class="secondary" id="preview-btn">Preview</button></div></div>
+            <div class="review-actions"><button class="primary" id="approve-btn">Approve proposal</button><button class="secondary" id="save-btn">Save for later</button></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+    const jobs = [
+      { id: 1, company: 'Lattice', title: 'Senior Product Designer', meta: 'Remote · Full-time · 2h ago', score: 96, status: 'new', gap: 'B2B SaaS metrics', skills: ['Product systems', 'Figma', 'Research'] },
+      { id: 2, company: 'Linear', title: 'Product Designer, Growth', meta: 'San Francisco · Full-time · 5h ago', score: 92, status: 'review', gap: 'Lifecycle strategy', skills: ['Growth loops', 'Prototyping', 'Analytics'] },
+      { id: 3, company: 'Vercel', title: 'Design Engineer', meta: 'Remote · Full-time · 1d ago', score: 89, status: 'saved', gap: 'Next.js', skills: ['React', 'Motion', 'Systems'] },
+      { id: 4, company: 'Notion', title: 'Staff Product Designer', meta: 'New York · Full-time · 1d ago', score: 87, status: 'new', gap: 'Enterprise workflows', skills: ['Strategy', 'Facilitation', 'UX'] },
+      { id: 5, company: 'Arc', title: 'Brand & Product Designer', meta: 'Remote · Contract · 2d ago', score: 84, status: 'saved', gap: 'Brand systems', skills: ['Brand', 'Web', 'Art direction'] },
+      { id: 6, company: 'Ramp', title: 'Product Designer, 0→1', meta: 'New York · Full-time · 3d ago', score: 81, status: 'review', gap: 'Fintech domain', skills: ['0→1', 'Interaction', 'Research'] }
+    ];
+    const jobsEl = document.querySelector('#jobs'), emptyEl = document.querySelector('#empty'), searchEl = document.querySelector('#job-search');
+    const toastEl = document.querySelector('#toast'); let activeStatus = 'all'; let selected = jobs[0];
+    function showToast(message) { toastEl.textContent = message; toastEl.classList.add('show'); clearTimeout(showToast.timer); showToast.timer = setTimeout(() => toastEl.classList.remove('show'), 2600); }
+    function render() {
+      const query = searchEl.value.trim().toLowerCase();
+      const visible = jobs.filter(job => (activeStatus === 'all' || job.status === activeStatus) && [job.company, job.title, job.gap, ...job.skills].join(' ').toLowerCase().includes(query));
+      jobsEl.innerHTML = visible.map(job => `<button class="job ${job.id === selected.id ? 'selected' : ''}" data-id="${job.id}"><span><span class="company">${job.company}</span><h3>${job.title}</h3><span class="meta">${job.meta}</span></span><span class="score">${job.score}%</span></button>`).join('');
+      emptyEl.style.display = visible.length ? 'none' : 'block'; document.querySelector('#result-count').textContent = `${visible.length} ${visible.length === 1 ? 'match' : 'matches'}`;
+      jobsEl.querySelectorAll('.job').forEach(button => button.addEventListener('click', () => { selected = jobs.find(job => job.id === Number(button.dataset.id)); updateReview(); render(); }));
+    }
+    function updateReview() { document.querySelector('#review-role').textContent = selected.title; document.querySelector('#review-company').textContent = `${selected.company} / ${selected.meta.split(' · ').slice(0, 2).join(' · ')}`; document.querySelector('#gap-chip').textContent = selected.gap; document.querySelector('#fit-chips').innerHTML = selected.skills.map(skill => `<span class="chip">${skill}</span>`).join(''); }
+    document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => { activeStatus = tab.dataset.status; document.querySelectorAll('.tab').forEach(item => { const active = item === tab; item.classList.toggle('active', active); item.setAttribute('aria-selected', String(active)); }); render(); }));
+    searchEl.addEventListener('input', render);
+    document.querySelector('#approve-btn').addEventListener('click', event => { event.currentTarget.textContent = 'Approved ✓'; event.currentTarget.disabled = true; showToast(`Proposal approved for ${selected.company}`); });
+    document.querySelector('#save-btn').addEventListener('click', event => { event.currentTarget.textContent = 'Saved ✓'; showToast(`${selected.title} saved for later`); });
+    document.querySelector('#preview-btn').addEventListener('click', () => showToast('Resume preview is simulated in this prototype'));
+    render(); updateReview();
+  </script>
+</body>
+</html>
