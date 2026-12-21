@@ -251,3 +251,16 @@ Required checks:
 ## Implementation handoff
 
 The next implementation wave should introduce a repository interface behind the current application service, then add the Supabase implementation and authenticated API dependency. It must not silently mix in-memory and durable records, accept local `resume_path` values as persisted references, or enable real email delivery. The owner must approve the decisions above before the first migration is created.
+
+## Security acceptance gates
+
+Before enabling persistence, the implementation must also pass these adversarial checks:
+
+- Every application endpoint, including `/run` when it processes a user's resume or job request, requires a verified Supabase JWT. Missing, malformed, expired, or wrong-issuer/audience tokens return a stable `401` without leaking details.
+- User A cannot read or mutate User B's applications, events, profiles, or resume references. Unknown and cross-user application IDs use the same non-disclosing response policy.
+- Ownership is derived from the verified token only. Client-supplied `user_id`, owner IDs, status, timestamps, event types, approval fields, and transition history are rejected or ignored.
+- User-facing database calls use the caller's access token so RLS is active. A service-role key is server-only, never returned to clients, never selected from request data, and never used as an authorization substitute.
+- Application events are server-generated and append-only for ordinary users. Direct table writes cannot forge transitions or rewrite audit history.
+- Concurrent prepare, approve, cancel, and send attempts are tested across two workers/processes; database constraints and transactional transitions, not process-local locks, enforce single ownership and idempotency.
+- Resume references resolve only to private, user-owned managed storage records. Arbitrary filesystem paths and cross-user storage objects are rejected.
+- Errors expose stable codes and generic messages only; SQL, filesystem paths, JWTs, provider responses, resume text, message bodies, and exception strings are not returned or logged.
