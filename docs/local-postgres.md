@@ -15,7 +15,7 @@ docker compose ps
 The default connection string is:
 
 ```text
-postgresql://talentgraph:talentgraph_dev@localhost:5432/talentgraph
+postgresql://talentgraph:talentgraph_dev@localhost:55432/talentgraph
 ```
 
 ## Apply the native schema
@@ -23,7 +23,7 @@ postgresql://talentgraph:talentgraph_dev@localhost:5432/talentgraph
 With `psql` installed locally:
 
 ```powershell
-$env:DATABASE_URL = "postgresql://talentgraph:talentgraph_dev@localhost:5432/talentgraph"
+$env:DATABASE_URL = "postgresql://talentgraph:talentgraph_dev@localhost:55432/talentgraph"
 psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f database/migrations/001_wave3_local_postgres.sql
 ```
 

@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-talentgraph}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-talentgraph_dev}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-55432}:5432"
     volumes:
       - talentgraph_postgres_data:/var/lib/postgresql/data
     healthcheck:
