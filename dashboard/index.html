@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="TalentGraph workspace for matching roles, reviewing skill gaps, and preparing applications." />
+    <title>TalentGraph Workbench</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar__inner">
+        <a class="wordmark" href="./" aria-label="TalentGraph workbench">TalentGraph</a>
+        <nav class="primary-nav" aria-label="Primary navigation">
+          <a class="is-current" href="#matches" aria-current="page">Workbench</a>
+          <a href="#gaps">Skill gaps</a>
+          <a href="#applications">Applications</a>
+        </nav>
+        <button class="btn btn--quiet btn--small" type="button" data-open-settings>Connection</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="workspace-head" aria-labelledby="page-title">
+        <div class="container workspace-head__inner">
+          <div>
+            <p class="crumb">Workbench / role matching</p>
+            <h1 id="page-title">Find the roles worth your time.</h1>
+            <p class="lead">Run a resume-aware search, inspect the gaps, and keep every application reviewable.</p>
+          </div>
+          <div class="connection-state" data-connection-state>
+            <span class="state-line" aria-hidden="true"></span>
+            <span data-connection-label>Preview data</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="query-band" aria-labelledby="query-title">
+        <div class="container">
+          <div class="section-heading">
+            <h2 id="query-title">Start a matching run</h2>
+            <p>Use a plain-English role brief. The live run uses the API and your selected resume.</p>
+          </div>
+          <form class="query-form" data-query-form>
+            <div class="field field--query">
+              <label for="query">Role brief</label>
+              <input id="query" name="query" type="text" value="Python backend roles in Hyderabad" autocomplete="off" required aria-describedby="query-help" />
+              <p id="query-help" class="field-help">Example: “Data platform roles with Python and PostgreSQL.”</p>
+            </div>
+            <div class="field field--file">
+              <label for="resume">Resume PDF <span>(optional)</span></label>
+              <input id="resume" name="resume" type="file" accept="application/pdf" aria-describedby="resume-help" />
+              <p id="resume-help" class="field-help">Without a file, the local default resume is used by the API.</p>
+            </div>
+            <button class="btn btn--primary" type="submit" data-run-button>Run match</button>
+          </form>
+          <p class="form-status" data-form-status aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="ledger-section" id="matches" aria-labelledby="matches-title">
+        <div class="container">
+          <div class="section-heading section-heading--row">
+            <div>
+              <h2 id="matches-title">Fit ledger</h2>
+              <p>Matched roles are ordered for review. Select a row to inspect the evidence.</p>
+            </div>
+            <div class="view-switch" role="tablist" aria-label="Workbench views">
+              <button class="view-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="matches-panel" data-view="matches">Matches</button>
+              <button class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="gaps-panel" data-view="gaps">Gaps</button>
+              <button class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="applications-panel" data-view="applications">Applications</button>
+            </div>
+          </div>
+
+          <div class="ledger-layout">
+            <div class="panel table-panel" id="matches-panel" role="tabpanel" aria-labelledby="matches-title" data-panel="matches">
+              <div class="panel__bar">
+                <span>Role register</span>
+                <span class="num" data-result-count>Preview rows</span>
+              </div>
+              <div class="table-wrap" data-table-state="full">
+                <table class="role-table">
+                  <caption class="visually-hidden">Matched roles and fit evidence</caption>
+                  <thead><tr><th scope="col">Role</th><th scope="col">Source</th><th scope="col">Fit evidence</th><th scope="col">Review</th></tr></thead>
+                  <tbody data-role-rows></tbody>
+                </table>
+              </div>
+              <div class="state-message" data-table-empty hidden>
+                <h3>No roles loaded</h3>
+                <p>Run a matching query to build your fit ledger.</p>
+                <button class="btn btn--quiet" type="button" data-focus-query>Focus the role brief</button>
+              </div>
+              <div class="state-message state-message--error" data-table-error hidden>
+                <h3>The role register could not load</h3>
+                <p data-table-error-message>Check the API connection and try the run again.</p>
+                <button class="btn btn--quiet" type="button" data-retry>Try again</button>
+              </div>
+            </div>
+
+            <aside class="panel detail-panel" aria-labelledby="detail-title">
+              <div class="panel__bar"><span>Selected role</span><span class="num" data-detail-id>Preview 01</span></div>
+              <div class="detail-content" data-detail-content></div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section class="secondary-section" id="gaps" aria-labelledby="gaps-title" data-panel="gaps">
+        <div class="container secondary-grid">
+          <div>
+            <h2 id="gaps-title">Skill gap register</h2>
+            <p class="section-copy">The gap view names skills found in matched roles that are absent from the selected resume.</p>
+          </div>
+          <div class="panel gap-panel" data-gap-list></div>
+        </div>
+      </section>
+
+      <section class="secondary-section secondary-section--band" id="applications" aria-labelledby="applications-title" data-panel="applications">
+        <div class="container secondary-grid">
+          <div>
+            <h2 id="applications-title">Application register</h2>
+            <p class="section-copy">Prepared applications remain reviewable. Sending requires an approved proposal and a real API response.</p>
+          </div>
+          <div class="panel application-panel">
+            <div class="register-row"><span>Current workspace</span><strong data-application-state>Nothing prepared</strong></div>
+            <div class="register-row"><span>Delivery mode</span><strong>Dry run by default</strong></div>
+            <p class="panel-note">Choose a role, then connect a live result to prepare its review record.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="settings-dialog" data-settings-dialog aria-labelledby="settings-title">
+      <form method="dialog" class="dialog-form" data-settings-form>
+        <div class="dialog-head"><h2 id="settings-title">API connection</h2><button class="icon-btn" type="submit" value="cancel" aria-label="Close connection settings">Close</button></div>
+        <p class="dialog-copy">Credentials stay in this browser session and are never committed to the project.</p>
+        <div class="field"><label for="api-base">API base URL</label><input id="api-base" name="api-base" type="url" value="http://127.0.0.1:8000" inputmode="url" /></div>
+        <div class="field"><label for="api-token">Local access token <span>(optional for preview)</span></label><input id="api-token" name="api-token" type="password" autocomplete="off" /></div>
+        <div class="dialog-actions"><button class="btn btn--quiet" type="submit" value="cancel">Cancel</button><button class="btn btn--primary" type="button" data-save-settings>Save connection</button></div>
+        <p class="form-status" data-settings-status aria-live="polite"></p>
+      </form>
+    </dialog>
+    <script src="./app.js" defer></script>
+  </body>
+</html>
