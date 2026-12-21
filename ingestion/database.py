@@ -1,13 +1,18 @@
 import os
-from supabase import create_client, Client
 from dotenv import load_dotenv
+from db.postgres import PostgresClient
 
 load_dotenv()
 
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+# Keep this name for existing ingestion/retrieval callers. The connection is
+# opened only when a query executes, which keeps imports and offline tests safe.
+supabase = PostgresClient(DATABASE_URL or "")
+
+
+def _database() -> PostgresClient:
+    return supabase
 
 
 def upsert_posting(posting: dict) -> dict:
@@ -19,11 +24,11 @@ def upsert_posting(posting: dict) -> dict:
     
     try:
         # Try to update first
-        response = supabase.table("job_postings").update(posting).eq("source", posting["source"]).eq("external_id", posting["external_id"]).execute()
+        response = _database().table("job_postings").update(posting).eq("source", posting["source"]).eq("external_id", posting["external_id"]).execute()
         
         # If no rows were updated, insert instead
         if not response.data:
-            response = supabase.table("job_postings").insert(posting).execute()
+            response = _database().table("job_postings").insert(posting).execute()
         
         return response.data[0] if response.data else None
     except Exception as e:
@@ -34,7 +39,7 @@ def update_posting_seniority(posting_id: int, seniority: str, confidence: float)
     """
     Updates a posting with its extracted seniority level.
     """
-    response = supabase.table("job_postings").update({
+    response = _database().table("job_postings").update({
         "extracted_seniority": seniority,
         "seniority_confidence": confidence
     }).eq("id", posting_id).execute()
@@ -51,7 +56,7 @@ def update_posting_skills(posting_id: int, skills: dict) -> dict:
     for category, skill_list in skills.items():
         all_skills.extend(skill_list)
     
-    response = supabase.table("job_postings").update({
+    response = _database().table("job_postings").update({
         "extracted_skills": all_skills,
         "skills_categories": str(skills)  # Save as JSON string
     }).eq("id", posting_id).execute()
@@ -62,7 +67,7 @@ def save_extraction(extraction) -> dict:
     """
     Takes a validated JobExtraction object and saves it to database.
     """
-    response = supabase.table("job_postings").update({
+    response = _database().table("job_postings").update({
         "extracted_seniority": extraction.seniority,
         "seniority_confidence": extraction.seniority_confidence,
         "extracted_skills": extraction.skills,

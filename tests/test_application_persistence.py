@@ -1,19 +1,23 @@
-"""Focused tests for the Supabase repository seam without network or schema access."""
+"""Focused tests for local JWT verification and PostgreSQL ownership boundaries."""
 
-from types import SimpleNamespace
+from datetime import datetime, timezone
 from hashlib import sha256
+from typing import Any
 
+import jwt
 import pytest
 
-from application.auth import AuthenticatedUser, SupabaseTokenVerifier
+from application.auth import AuthenticatedUser, AuthenticationError, LocalJWTTokenVerifier
 from application.errors import ApplicationError
 from application.proposals import prepare_proposal
-from application.repository import SupabaseApplicationRepository
+from application.repository import PostgresApplicationRepository
 
 
 USER = AuthenticatedUser(
     user_id="00000000-0000-0000-0000-000000000001",
     access_token="user-a-jwt",
+    email="a@example.com",
+    display_name="User A",
 )
 
 
@@ -37,37 +41,12 @@ def _proposal():
     )
 
 
-class FakePostgrest:
-    def __init__(self) -> None:
-        self.token = None
-
-    def auth(self, token: str) -> None:
-        self.token = token
-
-
-class FakeQuery:
-    def __init__(self, row: dict[str, object]) -> None:
-        self.row = row
-
-    def execute(self) -> SimpleNamespace:
-        return SimpleNamespace(data=self.row)
-
-
-class FakeClient:
-    def __init__(self, row: dict[str, object]) -> None:
-        self.postgrest = FakePostgrest()
-        self.row = row
-        self.rpc_args: dict[str, object] | None = None
-
-    def rpc(self, name: str, args: dict[str, object]) -> FakeQuery:
-        self.rpc_args = {"name": name, **args}
-        return FakeQuery(self.row)
-
-
-def _row(proposal) -> dict[str, object]:
+def _row(proposal, *, user_id: str = USER.user_id, status: str = "ready_for_review") -> dict[str, object]:
     return {
         "id": proposal.proposal_id,
+        "user_id": user_id,
         "idempotency_key": proposal.idempotency_key,
+        "proposal_fingerprint": proposal.idempotency_key,
         "job_id": proposal.job_id,
         "source": proposal.source,
         "source_job_url": proposal.source_job_url,
@@ -75,62 +54,120 @@ def _row(proposal) -> dict[str, object]:
         "company": proposal.company,
         "recipient_email": proposal.recipient.email,
         "recipient_name": proposal.recipient.name,
-        "recipient_source": proposal.recipient.extraction_reason,
+        "recipient_source": "apply_email",
         "subject": proposal.subject,
         "body": proposal.body,
         "resume_ref": proposal.resume_path,
         "tailored_resume": proposal.tailored_resume.model_dump(mode="json"),
-        "status": "ready_for_review",
+        "status": status,
         "created_at": proposal.created_at,
+        "approved_at": datetime.now(timezone.utc),
     }
 
 
-def test_supabase_repository_binds_rls_to_verified_token() -> None:
+class FakeCursor:
+    def __init__(self, rows: list[dict[str, object] | None]) -> None:
+        self.rows = list(rows)
+        self.executed: list[tuple[str, tuple[Any, ...]]] = []
+
+    def execute(self, sql: str, params: tuple[Any, ...]) -> None:
+        self.executed.append((" ".join(sql.split()), params))
+
+    def fetchone(self) -> dict[str, object] | None:
+        return self.rows.pop(0) if self.rows else None
+
+
+class FakeConnection:
+    def __init__(self, cursor: FakeCursor) -> None:
+        self.fake_cursor = cursor
+        self.commits = 0
+        self.rollbacks = 0
+        self.closed = False
+
+    def cursor(self) -> FakeCursor:
+        return self.fake_cursor
+
+    def commit(self) -> None:
+        self.commits += 1
+
+    def rollback(self) -> None:
+        self.rollbacks += 1
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_local_token_verifier_requires_signed_expiring_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JWT_SECRET", "a-local-development-secret-that-is-long-enough")
+    token = jwt.encode(
+        {"sub": USER.user_id, "email": USER.email, "display_name": USER.display_name, "exp": 4102444800},
+        "a-local-development-secret-that-is-long-enough",
+        algorithm="HS256",
+    )
+    assert LocalJWTTokenVerifier().verify(token) == AuthenticatedUser(USER.user_id, token, USER.email, USER.display_name)
+
+    with pytest.raises(AuthenticationError):
+        LocalJWTTokenVerifier().verify(token + "tampered")
+
+
+def test_local_token_verifier_rejects_missing_or_invalid_subject(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JWT_SECRET", "a-local-development-secret-that-is-long-enough")
+    for claims in ({"exp": 4102444800}, {"sub": "not-a-uuid", "exp": 4102444800}):
+        token = jwt.encode(claims, "a-local-development-secret-that-is-long-enough", algorithm="HS256")
+        with pytest.raises(AuthenticationError):
+            LocalJWTTokenVerifier().verify(token)
+
+
+def test_prepare_uses_verified_user_id_and_parameterized_sql() -> None:
     proposal = _proposal()
-    client = FakeClient(_row(proposal))
-    repository = SupabaseApplicationRepository(lambda: client)
+    saved_row = _row(proposal)
+    cursor = FakeCursor([None, saved_row])
+    connection = FakeConnection(cursor)
+    repository = PostgresApplicationRepository(lambda: connection)
 
     saved = repository.prepare(USER, proposal, sha256(proposal.resume_path.encode()).hexdigest())
 
     assert saved.proposal_id == proposal.proposal_id
-    assert client.postgrest.token == USER.access_token
-    assert client.rpc_args is not None
-    assert client.rpc_args["name"] == "prepare_application"
-    assert "p_user_id" not in client.rpc_args
+    assert connection.commits == 1
+    assert connection.closed
+    assert any("INSERT INTO app_users" in sql for sql, _ in cursor.executed)
+    insert_sql, insert_params = next(
+        (sql, params) for sql, params in cursor.executed if "INSERT INTO applications" in sql
+    )
+    assert "INSERT INTO applications" in insert_sql
+    assert USER.user_id in insert_params
+    assert "user_id" in insert_sql
+    assert "owner_user_id" not in insert_sql
 
 
-def test_supabase_token_verifier_returns_only_verified_auth_identity(monkeypatch: pytest.MonkeyPatch) -> None:
-    class FakeAuth:
-        def get_user(self, token: str) -> SimpleNamespace:
-            assert token == "real-token"
-            return SimpleNamespace(user=SimpleNamespace(id=USER.user_id))
+def test_get_is_scoped_to_user_and_returns_safe_not_found() -> None:
+    cursor = FakeCursor([None])
+    connection = FakeConnection(cursor)
+    repository = PostgresApplicationRepository(lambda: connection)
 
-    class FakeAuthClient:
-        auth = FakeAuth()
+    with pytest.raises(ApplicationError) as error:
+        repository.get(USER, "application-id")
 
-    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setenv("SUPABASE_KEY", "public-anon-key")
-    verified = SupabaseTokenVerifier(lambda url, key: FakeAuthClient()).verify("real-token")
-    assert verified == AuthenticatedUser(USER.user_id, "real-token")
+    assert error.value.code == "not_found"
+    assert "SQL" not in error.value.message
+    assert USER.user_id in cursor.executed[-1][1]
 
 
-def test_supabase_repository_rejects_unmanaged_resume_before_database_call() -> None:
+def test_unmanaged_resume_is_rejected_before_opening_database() -> None:
     proposal = _proposal().model_copy(update={"resume_path": "resume.pdf"})
-    repository = SupabaseApplicationRepository(lambda: pytest.fail("database must not be called"))
+    repository = PostgresApplicationRepository(lambda: pytest.fail("database must not be called"))
 
     with pytest.raises(ApplicationError, match="managed resume"):
         repository.prepare(USER, proposal, "a" * 64)
 
 
-def test_supabase_repository_redacts_backend_failures() -> None:
-    class BrokenClient(FakeClient):
-        def rpc(self, name: str, args: dict[str, object]) -> FakeQuery:
-            raise RuntimeError("secret SQL, /private/resume.pdf")
+def test_database_failure_is_redacted() -> None:
+    def broken_connection() -> FakeConnection:
+        raise RuntimeError("secret SQL, C:\\private\\resume.pdf")
 
-    repository = SupabaseApplicationRepository(lambda: BrokenClient({}))
-
+    repository = PostgresApplicationRepository(broken_connection)
     with pytest.raises(ApplicationError) as error:
-        repository.prepare(USER, _proposal(), "a" * 64)
+        repository.get(USER, "application-id")
     assert error.value.code == "persistence_error"
     assert "secret" not in error.value.message
-    assert "/private" not in error.value.message
+    assert "private" not in error.value.message

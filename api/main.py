@@ -18,7 +18,7 @@ from application.api_models import (
 from application.errors import ApplicationError
 from application.auth import AuthenticatedUser, get_current_user
 from application.sending import ApplicationService
-from application.repository import SupabaseApplicationRepository
+from application.repository import PostgresApplicationRepository
 
 app = FastAPI(
     title="TalentGraph API",
@@ -55,7 +55,7 @@ async def validation_error_handler(
 
 # Compile graph once for performance across requests
 graph_app = build_graph()
-application_service = ApplicationService(repository=SupabaseApplicationRepository())
+application_service = ApplicationService(repository=PostgresApplicationRepository())
 
 _APPLICATION_ERROR_STATUS: dict[str, int] = {
     "not_found": status.HTTP_404_NOT_FOUND,

@@ -1,16 +1,6 @@
-from dotenv import load_dotenv
-import os
-from supabase import create_client, Client
 from ingestion.fetch_jobs import fetch_and_store_jobs
 from extraction.extractor import extract
-from ingestion.database import save_extraction
-
-load_dotenv()
-
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+from ingestion.database import save_extraction, supabase
 
 
 def run_pipeline(query: str, location: str, pages: int = 2):
@@ -65,4 +55,3 @@ if __name__ == "__main__":
         location="hyderabad",
         pages=2
     )
-    

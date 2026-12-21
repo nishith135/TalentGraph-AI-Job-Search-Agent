@@ -9,7 +9,7 @@ Primary user: the author, job hunting for Python / backend / data / AI roles, ma
 
 The implementation now includes the tailoring node, daily ingestion workflow, 13-case/55-check eval coverage, and the FastAPI wrapper. The historical baseline bullets below are retained for context; the roadmap and contract decisions above govern new work.
 - **Current graph status:** The implemented graph is Intake → Retrieval → Analysis → Critique → Tailoring → Response; the older agent sequence in the historical bullet below is superseded.
-- **Ingestion:** Adzuna API, normalize, dedupe, Pydantic validation, Supabase Postgres. Entry: `python -m pipeline`.
+- **Ingestion:** Adzuna API, normalize, dedupe, Pydantic validation, local PostgreSQL with pgvector. Entry: `python -m pipeline`.
 - **Extraction:** zero-shot seniority (bart-large-mnli), regex skill matching over a taxonomy in `extraction/skill_list.py`.
 - **Retrieval:** pgvector embeddings (all-MiniLM-L6-v2), `match_jobs` SQL function, hybrid search, PDF resume parsing, gap analysis.
 - **Agents (LangGraph):** Intake (Ollama qwen2:7b) → Retrieval → Analysis → Critique (retry loop, max 2) → Response. Entry: `python -m agents.cli "<query>" [resume.pdf]`.
@@ -33,10 +33,10 @@ The original implementation plan below is complete through the tailoring, schedu
 ## Open contract decisions before application work
 - **Resolved for Wave 2.0:** the first application flow is email-only, reviewable, and dry-run by default. Browser handoff and Playwright automation are deferred.
 - **Resolved for Wave 2.0:** proposal creation and sending are separate actions; sending requires explicit approval for the exact proposal and idempotency protection.
-- **Resolved for Wave 3.0:** [`docs/wave-3-persistence-contract.md`](docs/wave-3-persistence-contract.md) defines the approved Supabase Auth ownership, application/event persistence, RLS, idempotency, retention, and migration gates. Live application still requires the documented smoke test and rollback rehearsal.
+- **Resolved for Wave 3.0:** local PostgreSQL is the development database, with `app_users`, owner-scoped application persistence, local JWT authentication, idempotency, retention, and migration gates documented in [`docs/local-postgres.md`](docs/local-postgres.md). Supabase remains a legacy compatibility path only.
 - The dashboard framework, authentication provider, and deployment target remain unspecified.
 
-See [`docs/application-contract.md`](docs/application-contract.md) for the frozen Wave 2.0 contract and [`docs/wave-3-persistence-contract.md`](docs/wave-3-persistence-contract.md) for the approved Wave 3.0 persistence contract. Wave 3.1 implements the durable boundary; live Supabase deployment remains a separate operational step.
+See [`docs/application-contract.md`](docs/application-contract.md) for the frozen Wave 2.0 contract and [`docs/local-postgres.md`](docs/local-postgres.md) for the active local database setup. Wave 3.1 now uses the PostgreSQL-native durable boundary.
 
 ## Completed implementation plan (historical; do not execute)
 1. **Resume Tailoring Agent.** New node after Analysis and Critique, before Response. Inputs: base resume text, a job's description, and that job's matched/missing skills. Output: a tailored summary and reordered/reworded bullets per job. Rule: only reframe what is already true on the resume. Never invent skills or experience. Store the result in state (e.g. `tailored_resumes`) and show it in the Response output.
