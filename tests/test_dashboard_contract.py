@@ -301,6 +301,15 @@ def test_primary_navigation_declares_url_aware_views() -> None:
     assert 'href="#applications" data-view="applications"' in html
 
 
+def test_preview_detail_header_tracks_selected_role() -> None:
+    result = run_browser(r'''
+selectRole('preview-01');
+selectRole('preview-02');
+console.log(JSON.stringify({ detailId: selectors['[data-detail-id]'].textContent }));
+''')
+    assert result == {"detailId": "Preview 02"}
+
+
 def test_workbench_sections_use_navigation_links_not_tabs() -> None:
     html = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
     app = (ROOT / "dashboard" / "app.js").read_text(encoding="utf-8")

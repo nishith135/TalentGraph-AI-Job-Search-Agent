@@ -6,15 +6,12 @@ Direction: Taste dashboard direction, with Impeccable UX/accessibility criteria 
 
 ## Checks
 
-- `pytest -q` — 59 passed; one existing LangGraph deprecation warning.
-- `pytest -q tests/test_dashboard_contract.py` — 20 passed.
-- `node --check dashboard/app.js` — passed.
-- `node --check dashboard/api-client.js` — passed.
-- `node --check dashboard/view-model.js` — passed.
-- `node --check dashboard/workflow-state.js` — passed.
+- `pytest -q` — 60 passed; one existing LangGraph deprecation warning.
+- `pytest -q tests/test_dashboard_contract.py` — 21 passed.
+- `node --check` — passed individually for `dashboard/app.js`, `dashboard/api-client.js`, `dashboard/view-model.js`, and `dashboard/workflow-state.js`.
 - `git diff --check` — passed.
 - Hallmark `sloplint.mjs dashboard --genre modern-minimal --scope app --tier floor --render` — 0 FAIL, 0 REFLEX, 0 WARN across 4 files; render tier unavailable because `puppeteer-core` is not installed.
-- Local HTTP smoke — `GET http://127.0.0.1:8765/dashboard/` returned HTTP 200 and included `api-client.js` and `view-model.js`.
+- Local HTTP smoke — `GET http://127.0.0.1:8766/dashboard/` returned HTTP 200 and included `styles.css`, `api-client.js`, and `view-model.js`.
 
 ## Findings and fixes
 
@@ -30,13 +27,19 @@ Direction: Taste dashboard direction, with Impeccable UX/accessibility criteria 
 - Bearer credentials are sent only to the current page origin, `localhost`, or `127.0.0.1` over HTTP(S). Remote origins are rejected before `fetch`; the UI explains the safe local policy. A remote deployment may opt in only through trusted, non-user-editable `globalThis.TalentGraphConfig.allowedApiOrigins` origin entries supplied by the deployment, never through the connection field itself.
 - Matches, Gaps, and Applications are section-navigation links, not tabs: they use real `href` targets and `aria-current="location"` while the primary navigation uses `aria-current="page"`. No `role="tab"`, `role="tabpanel"`, or `aria-controls` remain in the section-navigation contract. `aria-selected` is intentionally retained on interactive role rows for keyboard selection state; it is not used for tabs.
 - The matches ledger no longer carries the orphaned `role="tabpanel"` or tab-specific `aria-labelledby`; the dashboard contract asserts both cannot return while section navigation remains link-based.
+- The selected-role detail header now derives from the selected preview ID; the contract test selects `preview-02` and asserts `Preview 02`, preventing a false `Preview 01` label.
+- The obsolete tracked Hallmark Blueprint build log was removed from the production audit surface. `dashboard/styles.css` continues to import `dashboard/base.css`, preserving the Hallmark floor rules and the Taste CSS stamp/audit comment rather than weakening or hiding them.
 
 ## Exercised behavior
 
-The repository’s contract tests cover loading/duplicate-submit guards, empty results, safe authentication/API error messages, retry query preservation, URL navigation, and back-navigation scroll state. The final source review also checked keyboard row activation/focus return, visible selection, disabled-state explanation, reduced-motion handling, mobile overflow rules, label placement, and the explicit preview/unwired boundaries.
+The repository's contract tests cover loading/duplicate-submit guards, empty results, safe authentication/API error messages, retry query preservation, URL navigation, selected-role header truthfulness, and back-navigation scroll state. The final source review also checked keyboard row activation/focus return, visible selection, disabled-state explanation, reduced-motion handling, mobile overflow rules, label placement, and the explicit preview/unwired boundaries.
 
 ## Limitations
 
 - Browser automation and rendered viewport checks were unavailable. The Impeccable launcher could not load because its engine was not installed and provisioning required unavailable network/write permissions; Hallmark's render tier also found no local `puppeteer-core`. No screenshot, mobile-browser, screen-reader, or live keyboard-browser result is claimed here.
 - The HTTP smoke test validates static serving only; it does not execute the dashboard in a browser or call a live `/run` API.
 - Tailor, Review, and application preparation are intentionally not wired in Wave 4.0; they remain Wave 4.1/4.2 work.
+
+## Corrective worker verification
+
+- Full pytest, JS syntax, diff check, HTTP smoke, and Hallmark static audit all completed successfully as recorded above.

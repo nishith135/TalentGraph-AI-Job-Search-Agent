@@ -68,7 +68,7 @@ function renderRows() {
 function renderDetail() {
   const role = selectedRole();
   if (!role) { $("[data-detail-content]").innerHTML = "<p>Choose a role to inspect its evidence.</p>"; return; }
-  $("[data-detail-id]").textContent = role.id.startsWith("preview") ? "Preview 01" : role.id.slice(0, 8);
+  $("[data-detail-id]").textContent = role.id.replace(/^preview-/i, "Preview ");
   $("[data-detail-content]").innerHTML = `<h3 id="detail-title">${escapeHtml(role.title)}</h3><p class="detail-company">${escapeHtml(role.company)} — ${escapeHtml(role.source)}</p><hr class="detail-rule"><span class="detail-label">Match summary</span><p class="detail-summary">${escapeHtml(role.summary)}</p><hr class="detail-rule"><span class="detail-label">Evidence register</span><ul class="evidence-list">${role.evidence.map(([name, value]) => `<li><span>${escapeHtml(name)}</span><span class="num">${escapeHtml(value)}</span></li>`).join("")}</ul><div class="detail-actions"><button class="btn btn--primary btn--wide" type="button" data-prepare aria-disabled="true" disabled>Prepare application review</button><button class="btn btn--quiet btn--wide" type="button" data-open-gaps>Open skill gaps</button></div><p class="detail-note" data-detail-note>${state.mode === "preview" ? "Preview data cannot create an application record." : "The API result does not yet include the managed resume reference required to prepare this proposal."}</p>`;
   const prepareButton = $("[data-prepare]");
   const prepareNote = $("[data-detail-note]");
