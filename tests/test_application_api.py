@@ -124,6 +124,44 @@ def test_run_requires_authentication() -> None:
     assert response.status_code == 401
 
 
+def test_run_returns_stable_identity_for_real_per_job_and_tailored_shapes(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeGraph:
+        def invoke(self, _state: dict[str, object]) -> dict[str, object]:
+            return {
+                "gap_analysis": {
+                    "per_job": [{
+                        "job_id": "42",
+                        "title": "Backend Engineer",
+                        "company": "Acme",
+                        "seniority": "mid-level",
+                        "match_score": 0.91,
+                        "skills_matched": ["Python"],
+                        "skills_missing": ["Kubernetes"],
+                    }],
+                    "missing_skills_summary": {"Kubernetes": 1},
+                },
+                "tailored_resumes": [{
+                    "job_id": "42",
+                    "job_title": "Backend Engineer",
+                    "company": "Acme",
+                    "tailored_summary": "Python engineer.",
+                    "tailored_bullets": ["Built APIs."],
+                    "skill_gaps": ["Kubernetes"],
+                }],
+            }
+
+    monkeypatch.setattr(api_module, "graph_app", FakeGraph())
+    response = client.post("/run", data={"query": "backend engineer"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["matches"][0]["job_id"] == "42"
+    assert body["tailored_resumes"][0]["job_id"] == "42"
+
+
 def test_missing_authentication_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     api_module.app.dependency_overrides.clear()
     response = TestClient(api_module.app).get("/applications/does-not-exist")

@@ -39,12 +39,16 @@ def analysis_agent(state: TalentGraphState) -> TalentGraphState:
     missing_counter = Counter()
 
     for job in jobs:
+        job_id = job.get("id") or job.get("job_id")
+        if job_id in (None, ""):
+            raise ValueError("Retrieved job is missing its stable database identity")
         job_skills = set(job.get("extracted_skills") or [])
         matched = resume_skills & job_skills
         missing = job_skills - resume_skills
         similarity = round(1 - job["distance"], 4)
 
         job_result = {
+            "job_id": str(job_id),
             "title": job["title"],
             "company": job.get("company", "N/A"),
             "seniority": job.get("extracted_seniority", "N/A"),

@@ -69,7 +69,10 @@
         if (!isRecord(item) || typeof item.job_title !== "string" || !item.job_title.trim() || typeof item.company !== "string" || !item.company.trim() || typeof item.tailored_summary !== "string" || !item.tailored_summary.trim() || !Array.isArray(item.tailored_bullets) || !item.tailored_bullets.length || !item.tailored_bullets.every((bullet) => typeof bullet === "string" && bullet.trim()) || !Array.isArray(item.skill_gaps) || !item.skill_gaps.every((gap) => typeof gap === "string" && gap.trim()) || (hasJobId && ((typeof jobId !== "string" && typeof jobId !== "number") || !String(jobId).trim()))) throw new Error("Invalid tailored resume.");
         const match = hasJobId
           ? matches.find((role) => normalizedKey(role.id) === normalizedKey(jobId))
-          : matches.find((role) => normalizedKey(role.title) === normalizedKey(item.job_title) && normalizedKey(role.company) === normalizedKey(item.company));
+          : (() => {
+            const candidates = matches.filter((role) => normalizedKey(role.title) === normalizedKey(item.job_title) && normalizedKey(role.company) === normalizedKey(item.company));
+            return candidates.length === 1 ? candidates[0] : null;
+          })();
         if (!match) throw new Error("Tailored resume does not match a returned job.");
         if (tailoredJobIds.has(match.id)) throw new Error("Duplicate tailored resume.");
         tailoredJobIds.add(match.id);

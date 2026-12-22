@@ -151,6 +151,22 @@ def test_normalizes_tailoring_by_normalized_job_id_and_title_company() -> None:
     assert result["tailoredResumes"][0]["jobId"] == "job-1"
 
 
+def test_rejects_ambiguous_legacy_tailoring_and_mismatched_identity() -> None:
+    expression = """
+const duplicateMatches = {matches: [
+  {job_id: 'job-1', title: 'Backend Engineer', company: 'Acme'},
+  {job_id: 'job-2', title: 'Backend Engineer', company: 'Acme'}
+]};
+const legacy = {job_title: 'Backend Engineer', company: 'Acme', tailored_summary: 'ok', tailored_bullets: ['x'], skill_gaps: []};
+const mismatched = {...legacy, job_id: 'job-3'};
+console.log(JSON.stringify({
+  ambiguous: TalentGraphViewModel.normalizeRunResponse({...duplicateMatches, tailored_resumes: [legacy]}).status,
+  mismatched: TalentGraphViewModel.normalizeRunResponse({matches: [duplicateMatches.matches[0]], tailored_resumes: [mismatched]}).status
+}));
+"""
+    assert run_node(expression) == {"ambiguous": "error", "mismatched": "error"}
+
+
 def test_malformed_mismatched_duplicate_and_empty_tailoring_are_safe_errors() -> None:
     cases = [
         {"tailored_summary": "ok", "tailored_bullets": [], "skill_gaps": []},

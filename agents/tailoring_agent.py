@@ -153,10 +153,14 @@ def tailoring_agent(state: TalentGraphState) -> TalentGraphState:
         missing = analysis.get("skills_missing", [])
         title = job.get("title", "Software Engineer")
         company = job.get("company", "N/A")
+        job_id = job.get("id") or job.get("job_id")
+        if job_id in (None, ""):
+            raise ValueError("Retrieved job is missing its stable database identity")
         desc = (job.get("description") or "")[:300]
 
         all_missing_set.update(missing)
         jobs_metadata.append({
+            "job_id": str(job_id),
             "title": title,
             "company": company,
             "matched": matched,
@@ -212,6 +216,7 @@ def tailoring_agent(state: TalentGraphState) -> TalentGraphState:
                 ] if matched_skills else ["Experienced software developer with proven background."]
 
             tailored_resumes.append({
+                "job_id": meta["job_id"],
                 "job_title": meta["title"],
                 "company": meta["company"],
                 "tailored_summary": sanitized_summary,
@@ -224,6 +229,7 @@ def tailoring_agent(state: TalentGraphState) -> TalentGraphState:
         print(f"  Warning: Tailoring batch error: {e}. Falling back to structured generation.")
         for meta in jobs_metadata:
             tailored_resumes.append({
+                "job_id": meta["job_id"],
                 "job_title": meta["title"],
                 "company": meta["company"],
                 "tailored_summary": f"Targeted profile for {meta['title']} emphasizing {', '.join(meta['matched'])}.",
