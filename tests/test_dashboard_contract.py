@@ -81,6 +81,7 @@ const selectors = {
   '[data-detail-content]': element('detail-content'), '[data-detail-id]': element('detail-id'), '[data-gap-list]': element('gap-list'),
   '[data-connection-state]': element('connection-state'), '[data-connection-label]': element('connection-label'),
   '[data-workflow-step]': element('workflow-step'), '[data-workflow-note]': element('workflow-note'), '[data-open-settings]': element('open-settings'),
+  '[data-agent-activity]': element('agent-activity'), '[data-activity-status]': element('activity-status'), '[data-activity-list]': element('activity-list'),
   '[data-settings-dialog]': Object.assign(element('settings-dialog'), { showModal() {}, close() {} }), '[data-save-settings]': element('save-settings'),
   '#api-base': element('api-base'), '#api-token': element('api-token'), '[data-focus-query]': element('focus-query'), '[data-retry]': element('retry')
 };
@@ -322,6 +323,47 @@ def test_workflow_has_explicit_success_empty_and_error_transitions() -> None:
         "let state = TalentGraphWorkflow.createWorkflowState().transition({type: 'submit', query: 'backend engineer'}); let ready = state.transition({type: 'success', run: {status: 'ready', matches: [], error: null}}); let empty = state.transition({type: 'empty', run: {status: 'empty', matches: [], error: null}}); let error = state.transition({type: 'error', error: 'Request failed'}); console.log(JSON.stringify({loading: state.status, ready: ready.status, empty: empty.status, error: error.status}));"
     )
     assert result == {"loading": "loading", "ready": "ready", "empty": "empty", "error": "error"}
+
+
+def test_agent_activity_reports_lifecycle_without_inventing_metrics() -> None:
+    result = run_node(
+        "const idle = TalentGraphWorkflow.createWorkflowState(); const loading = idle.transition({type: 'submit', query: 'backend engineer'}); const ready = loading.transition({type: 'success', run: {status: 'ready', matches: [{id: 'job-1'}], error: null}}); console.log(JSON.stringify({idle: TalentGraphWorkflow.getActivityStages(idle, {mode: 'preview'}).map((stage) => stage.status), loading: TalentGraphWorkflow.getActivityStages(loading, {mode: 'preview'}).map((stage) => stage.status), ready: TalentGraphWorkflow.getActivityStages(ready, {mode: 'live', matches: [{id: 'job-1'}], tailoredResumes: [{jobId: 'job-1'}]}).map((stage) => stage.status)}));"
+    )
+    assert result == {
+        "idle": ["idle", "idle", "idle", "idle", "idle"],
+        "loading": ["complete", "loading", "idle", "idle", "idle"],
+        "ready": ["complete", "complete", "complete", "complete", "complete"],
+    }
+
+
+def test_agent_activity_exposes_live_panel_and_native_overscroll_contract() -> None:
+    html = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
+    styles = (ROOT / "dashboard" / "styles.css").read_text(encoding="utf-8")
+    app = (ROOT / "dashboard" / "app.js").read_text(encoding="utf-8")
+    assert 'data-agent-activity' in html
+    assert 'data-activity-list' in html
+    assert 'getActivityStages' in app
+    assert 'overscroll-behavior-x: contain' in styles
+    assert 'animation: loading-sweep' in styles
+    assert 'prefers-reduced-motion: reduce' in styles
+
+
+def test_agent_activity_dom_reflects_loading_and_error_states() -> None:
+    result = run_browser(r'''
+const form = selectors['[data-query-form]'];
+const submitEvent = { preventDefault() {}, currentTarget: form };
+const firstRun = form.listeners.submit(submitEvent);
+const loading = { status: selectors['[data-activity-status]'].textContent, html: selectors['[data-activity-list]'].innerHTML };
+await firstRun;
+const errorRun = form.listeners.submit(submitEvent);
+await errorRun;
+const error = { status: selectors['[data-activity-status]'].textContent, html: selectors['[data-activity-list]'].innerHTML };
+console.log(JSON.stringify({ loading: { status: loading.status, hasLoading: loading.html.includes('activity-stage--loading') }, error: { status: error.status, hasError: error.html.includes('activity-stage--error') } }));
+''')
+    assert result == {
+        "loading": {"status": "Live run in progress", "hasLoading": True},
+        "error": {"status": "Run stopped", "hasError": True},
+    }
 
 
 def test_submitted_query_enters_loading_and_resolves_without_losing_query() -> None:

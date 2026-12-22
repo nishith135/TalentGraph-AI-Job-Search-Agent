@@ -40,17 +40,32 @@ function captureHistoryScroll() {
 
 function renderWorkflow() {
   const hasTailoredData = state.mode === "live" && state.tailoredResumes.length > 0;
+  const activity = globalThis.TalentGraphWorkflow.getActivityStages(workflow, state);
   const currentStage = workflow.status === "loading" ? "retrieve" : workflow.status === "idle" ? "brief" : hasTailoredData ? "tailor" : "match";
-  const stages = ["brief", "retrieve", "match", "tailor", "review"];
-  const currentIndex = stages.indexOf(currentStage);
   $$('[data-stage]').forEach((item, index) => {
     item.classList.toggle("is-current", item.dataset.stage === currentStage);
-    item.classList.toggle("is-complete", index < currentIndex);
-    if (item.dataset.stage === "tailor") item.classList.toggle("is-locked", !hasTailoredData);
+    const stage = activity[index];
+    item.classList.toggle("is-complete", stage?.status === "complete");
+    item.classList.toggle("is-loading", stage?.status === "loading");
+    item.classList.toggle("is-error", stage?.status === "error");
+    if (item.dataset.stage === "tailor") item.classList.toggle("is-locked", stage?.status === "idle" && state.mode === "preview");
+    if (item.dataset.stage === "review") item.classList.toggle("is-locked", stage?.status === "idle");
+    if (item.dataset.stage === currentStage) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
   });
   const step = workflow.status === "loading" ? 2 : workflow.status === "idle" ? 1 : hasTailoredData ? 4 : 3;
   $("[data-workflow-step]").textContent = `Step ${step} of 5`;
   $("[data-workflow-note]").textContent = workflow.status === "loading" ? "Retrieve is running. Tailoring and review will use only the returned live run." : workflow.status === "error" ? "The run stopped before matching. Fix the connection or broaden the brief, then retry." : state.mode === "preview" ? "Preview rows are clearly marked. Tailoring is unavailable until a live run." : hasTailoredData ? "A tailored draft is ready to review against the current live run." : "No tailored draft was returned by the current live run.";
+  renderActivity(activity);
+}
+
+function renderActivity(activity) {
+  const panel = $("[data-agent-activity]");
+  if (!panel) return;
+  const hasLiveRun = state.mode === "live" || workflow.status === "loading" || workflow.status === "error";
+  const overall = workflow.status === "loading" ? "Live run in progress" : workflow.status === "error" ? "Run stopped" : hasLiveRun ? "Live run status" : "Preview only";
+  $("[data-activity-status]").textContent = overall;
+  $("[data-activity-list]").innerHTML = activity.map((stage) => `<li class="activity-stage activity-stage--${stage.status}"><span class="activity-stage__marker" aria-hidden="true"></span><span class="activity-stage__copy"><strong>${escapeHtml(stage.label)}</strong><small>${escapeHtml(stage.detail)}</small></span><span class="activity-stage__state">${escapeHtml(stage.status)}</span></li>`).join("");
+  panel.setAttribute("aria-busy", workflow.status === "loading" ? "true" : "false");
 }
 
 function renderRows() {

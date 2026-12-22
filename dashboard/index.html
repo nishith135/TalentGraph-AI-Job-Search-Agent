@@ -79,6 +79,16 @@
             <li class="workflow-stage is-locked" data-stage="review"><span class="workflow-stage__index">05</span><span><strong>Review</strong><small>Later · not wired</small></span></li>
           </ol>
           <p class="workflow-note" data-workflow-note>Preview rows are clearly marked until a live run replaces them.</p>
+          <section class="agent-activity" aria-labelledby="agent-activity-title" data-agent-activity>
+            <div class="agent-activity__head">
+              <div>
+                <h3 id="agent-activity-title">Agent activity</h3>
+                <p>Live run stages from the current workflow state</p>
+              </div>
+              <span class="agent-activity__status" data-activity-status>Preview only</span>
+            </div>
+            <ol class="agent-activity__list" data-activity-list></ol>
+          </section>
         </div>
       </section>
 

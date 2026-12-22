@@ -14,6 +14,6 @@
   --color-accent: #c74c32; --color-accent-ink: #fff8ef; --color-focus: #2656e8;
   --font-display: "Newsreader", Georgia, serif; --font-body: "Source Sans 3", "Segoe UI", ui-sans-serif, sans-serif;
   --font-outlier: "Source Sans 3", "Segoe UI", ui-sans-serif, sans-serif;
-  --radius-card: 12px; --radius-pill: 999px; --rule-hair: 1px; --rule-heavy: 2px; --shadow-card: 0 14px 30px rgba(23, 33, 43, .08);
+  --radius-card: 12px; --radius-control: 6px; --radius-pill: 999px; --control-height: 44px; --control-height-small: 36px; --rule-hair: 1px; --rule-heavy: 2px; --shadow-card: 0 14px 30px rgba(23, 33, 43, .08);
   --tracking-display: -0.035em; --display-weight: 600; --sheet-inset: 20px; --tick: 14px;
 }
