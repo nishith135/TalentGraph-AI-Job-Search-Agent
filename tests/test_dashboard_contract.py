@@ -111,7 +111,7 @@ globalThis.window = {
 };
 let responseIndex = 0;
 const responses = [
-  { ok: true, json: async () => ({ matches: [{ id: 'live-1', title: 'Live role', company: 'Live co', matched_skills: [], missing_skills: [] }] }) },
+  { ok: true, json: async () => ({ matches: [{ id: 'live-1', title: 'Live role', company: 'Live co', matched_skills: [], missing_skills: [] }, { id: 'live-2', title: 'Second role', company: 'Second co', matched_skills: [], missing_skills: [] }], tailored_resumes: [{ job_title: ' live role ', company: 'live co', tailored_summary: '<script>draft</script>', tailored_bullets: ['Built APIs'], skill_gaps: ['Kubernetes'] }] }) },
   { ok: false, status: 500 },
   { ok: true, json: async () => ({ matches: [] }) }
 ];
@@ -143,6 +143,32 @@ def test_normalizes_valid_run_response() -> None:
     assert result["matches"][0]["evidence"] == [["Python", "present"]]
 
 
+def test_normalizes_tailoring_by_normalized_job_id_and_title_company() -> None:
+    result = run_node(
+        "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: [{job_id: 'job-1', title: 'Backend Engineer', company: 'Acme'}], tailored_resumes: [{job_id: ' JOB 1 ', job_title: 'Different label', company: 'Other', tailored_summary: 'Targeted summary', tailored_bullets: ['Built APIs'], skill_gaps: []}]})))"
+    )
+    assert result["status"] == "ready"
+    assert result["tailoredResumes"][0]["jobId"] == "job-1"
+
+
+def test_malformed_mismatched_duplicate_and_empty_tailoring_are_safe_errors() -> None:
+    cases = [
+        {"tailored_summary": "ok", "tailored_bullets": [], "skill_gaps": []},
+        {"job_title": "Other", "company": "Acme", "tailored_summary": "ok", "tailored_bullets": ["x"], "skill_gaps": []},
+        {"job_title": "Backend Engineer", "company": "Acme", "tailored_summary": "ok", "tailored_bullets": ["x"], "skill_gaps": []},
+    ]
+    expression = "const base = {matches: [{job_id: 'job-1', title: 'Backend Engineer', company: 'Acme'}]}; const cases = " + json.dumps(cases) + "; const results = cases.map((item) => TalentGraphViewModel.normalizeRunResponse({...base, tailored_resumes: [item]}).status); const duplicate = TalentGraphViewModel.normalizeRunResponse({...base, tailored_resumes: [cases[2], cases[2]]}).status; console.log(JSON.stringify({results, duplicate}));"
+    result = run_node(expression)
+    assert result == {"results": ["error", "error", "ready"], "duplicate": "error"}
+
+
+def test_xss_strings_remain_text_in_tailored_normalization() -> None:
+    result = run_node(
+        "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: [{id: 'job-1', title: '<b>Role</b>', company: 'Acme'}], tailored_resumes: [{job_title: '<b>Role</b>', company: 'Acme', tailored_summary: '<script>alert(1)</script>', tailored_bullets: ['<img src=x>'], skill_gaps: ['<i>Gap</i>']}]})))"
+    )
+    assert result["tailoredResumes"][0]["summary"] == "<script>alert(1)</script>"
+
+
 def test_normalizes_actual_run_response_skill_fields() -> None:
     result = run_node(
         "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({status: 'success', matches: [{job_id: 'job-1', title: 'Backend Engineer', skills_matched: ['Python'], skills_missing: ['Kubernetes']}]})))"
@@ -162,7 +188,7 @@ def test_missing_optional_arrays_are_empty() -> None:
 
 def test_zero_matches_is_an_empty_run() -> None:
     result = run_node("console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: []})))")
-    assert result == {"status": "empty", "matches": [], "error": None}
+    assert result == {"status": "empty", "matches": [], "tailoredResumes": [], "error": None}
 
 
 def test_error_status_is_a_safe_error_state() -> None:
@@ -182,7 +208,7 @@ def test_empty_match_row_is_not_fabricated_into_ready_data() -> None:
 
 def test_valid_zero_matches_with_success_status_is_empty() -> None:
     result = run_node("console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({status: 'success', matches: []})))")
-    assert result == {"status": "empty", "matches": [], "error": None}
+    assert result == {"status": "empty", "matches": [], "tailoredResumes": [], "error": None}
 
 
 def test_malformed_match_is_a_safe_error_state() -> None:
@@ -265,7 +291,7 @@ globalThis.fetch = async () => ({ ok: true, json: async () => ({ matches: [] }) 
 console.log(JSON.stringify(await TalentGraphApi.runSearch({ apiBase: 'http://localhost:8000', query: 'niche role' })));
 """
     )
-    assert result == {"status": "empty", "matches": [], "error": None}
+    assert result == {"status": "empty", "matches": [], "tailoredResumes": [], "error": None}
 
 
 def test_workflow_transitions_keep_data_out_of_dom() -> None:
@@ -308,6 +334,22 @@ selectRole('preview-02');
 console.log(JSON.stringify({ detailId: selectors['[data-detail-id]'].textContent }));
 ''')
     assert result == {"detailId": "Preview 02"}
+
+
+def test_live_tailored_panel_is_reviewable_and_selection_does_not_fabricate() -> None:
+    result = run_browser(r'''
+const form = selectors['[data-query-form]'];
+const submitEvent = { preventDefault() {}, currentTarget: form };
+await form.listeners.submit(submitEvent);
+const tailored = { html: selectors['[data-detail-content]'].innerHTML, tailorCurrent: stages.find((item) => item.dataset.stage === 'tailor').classList.contains('is-current') };
+selectRole('live-2');
+console.log(JSON.stringify({ tailored, missing: selectors['[data-detail-content]'].innerHTML }));
+''')
+    assert "Draft from the current live run" in result["tailored"]["html"]
+    assert "&lt;script&gt;draft&lt;/script&gt;" in result["tailored"]["html"]
+    assert result["tailored"]["tailorCurrent"] is True
+    assert "No tailored draft for this role" in result["missing"]
+    assert "Built APIs" not in result["missing"]
 
 
 def test_workbench_sections_use_navigation_links_not_tabs() -> None:

@@ -8,11 +8,12 @@ const PREVIEW = {
 
 let workflow = globalThis.TalentGraphWorkflow.createWorkflowState();
 const initialUrl = readUrlState();
-const state = { matches: PREVIEW.matches, selectedId: initialUrl.selectedRole || "preview-01", activeView: initialUrl.view, mode: "preview", apiBase: sessionStorage.getItem("tg-api-base") || "http://127.0.0.1:8000", token: sessionStorage.getItem("tg-token") || "" };
+const state = { matches: PREVIEW.matches, tailoredResumes: [], selectedId: initialUrl.selectedRole || "preview-01", activeView: initialUrl.view, mode: "preview", apiBase: sessionStorage.getItem("tg-api-base") || "http://127.0.0.1:8000", token: sessionStorage.getItem("tg-token") || "" };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 function selectedRole() { return state.matches.find((role) => role.id === state.selectedId) || state.matches[0]; }
+function selectedTailoredResume() { return state.tailoredResumes.find((draft) => draft.jobId === state.selectedId); }
 
 function readUrlState() {
   const params = new URLSearchParams(window.location.search);
@@ -38,16 +39,18 @@ function captureHistoryScroll() {
 }
 
 function renderWorkflow() {
-  const currentStage = workflow.status === "loading" ? "retrieve" : workflow.status === "idle" ? "brief" : "match";
+  const hasTailoredData = state.mode === "live" && state.tailoredResumes.length > 0;
+  const currentStage = workflow.status === "loading" ? "retrieve" : workflow.status === "idle" ? "brief" : hasTailoredData ? "tailor" : "match";
   const stages = ["brief", "retrieve", "match", "tailor", "review"];
   const currentIndex = stages.indexOf(currentStage);
   $$('[data-stage]').forEach((item, index) => {
     item.classList.toggle("is-current", item.dataset.stage === currentStage);
     item.classList.toggle("is-complete", index < currentIndex);
+    if (item.dataset.stage === "tailor") item.classList.toggle("is-locked", !hasTailoredData);
   });
-  const step = workflow.status === "loading" ? 2 : workflow.status === "idle" ? 1 : 3;
+  const step = workflow.status === "loading" ? 2 : workflow.status === "idle" ? 1 : hasTailoredData ? 4 : 3;
   $("[data-workflow-step]").textContent = `Step ${step} of 5`;
-  $("[data-workflow-note]").textContent = workflow.status === "loading" ? "Retrieve is running. Tailor and Review remain unwired in this preview." : workflow.status === "error" ? "The run stopped before matching. Fix the connection or broaden the brief, then retry." : "Preview rows are clearly marked until a live run replaces them. Tailor and Review are not wired yet.";
+  $("[data-workflow-note]").textContent = workflow.status === "loading" ? "Retrieve is running. Tailoring and review will use only the returned live run." : workflow.status === "error" ? "The run stopped before matching. Fix the connection or broaden the brief, then retry." : state.mode === "preview" ? "Preview rows are clearly marked. Tailoring is unavailable until a live run." : hasTailoredData ? "A tailored draft is ready to review against the current live run." : "No tailored draft was returned by the current live run.";
 }
 
 function renderRows() {
@@ -68,8 +71,14 @@ function renderRows() {
 function renderDetail() {
   const role = selectedRole();
   if (!role) { $("[data-detail-content]").innerHTML = "<p>Choose a role to inspect its evidence.</p>"; return; }
+  const draft = selectedTailoredResume();
+  const tailoringPanel = state.mode === "preview"
+    ? `<section class="tailored-review" data-tailored-review><p class="detail-label">Tailor</p><h4>Tailoring unavailable in preview</h4><p class="detail-note">Run a live match to review a tailored draft based on returned role evidence.</p></section>`
+    : draft
+      ? `<section class="tailored-review" data-tailored-review><p class="detail-label">Tailored resume draft</p><h4>Review before using</h4><p class="tailored-provenance">Draft from the current live run · ${escapeHtml(draft.jobTitle)} at ${escapeHtml(draft.company)}</p><p class="detail-summary">${escapeHtml(draft.summary)}</p><span class="detail-label">Suggested bullets</span><ul class="tailored-list">${draft.bullets.map((bullet) => `<li>${escapeHtml(bullet)}</li>`).join("")}</ul><span class="detail-label">Skill gaps to check</span>${draft.gaps.length ? `<ul class="tailored-list tailored-list--gaps">${draft.gaps.map((gap) => `<li>${escapeHtml(gap)}</li>`).join("")}</ul>` : `<p class="detail-note">No skill gaps were returned for this draft.</p>`}</section>`
+      : `<section class="tailored-review tailored-review--error" data-tailored-review><p class="detail-label">Tailor</p><h4>No tailored draft for this role</h4><p class="detail-note">The current live run did not return a draft matched to this selected role. Nothing has been filled in.</p></section>`;
   $("[data-detail-id]").textContent = role.id.replace(/^preview-/i, "Preview ");
-  $("[data-detail-content]").innerHTML = `<h3 id="detail-title">${escapeHtml(role.title)}</h3><p class="detail-company">${escapeHtml(role.company)} — ${escapeHtml(role.source)}</p><hr class="detail-rule"><span class="detail-label">Match summary</span><p class="detail-summary">${escapeHtml(role.summary)}</p><hr class="detail-rule"><span class="detail-label">Evidence register</span><ul class="evidence-list">${role.evidence.map(([name, value]) => `<li><span>${escapeHtml(name)}</span><span class="num">${escapeHtml(value)}</span></li>`).join("")}</ul><div class="detail-actions"><button class="btn btn--primary btn--wide" type="button" data-prepare aria-disabled="true" disabled>Prepare application review</button><button class="btn btn--quiet btn--wide" type="button" data-open-gaps>Open skill gaps</button></div><p class="detail-note" data-detail-note>${state.mode === "preview" ? "Preview data cannot create an application record." : "The API result does not yet include the managed resume reference required to prepare this proposal."}</p>`;
+  $("[data-detail-content]").innerHTML = `<h3 id="detail-title">${escapeHtml(role.title)}</h3><p class="detail-company">${escapeHtml(role.company)} — ${escapeHtml(role.source)}</p><hr class="detail-rule"><span class="detail-label">Match summary</span><p class="detail-summary">${escapeHtml(role.summary)}</p><hr class="detail-rule"><span class="detail-label">Evidence register</span><ul class="evidence-list">${role.evidence.map(([name, value]) => `<li><span>${escapeHtml(name)}</span><span class="num">${escapeHtml(value)}</span></li>`).join("")}</ul>${tailoringPanel}<div class="detail-actions"><button class="btn btn--primary btn--wide" type="button" data-prepare aria-disabled="true" disabled>Prepare application review</button><button class="btn btn--quiet btn--wide" type="button" data-open-gaps>Open skill gaps</button></div><p class="detail-note" data-detail-note>${state.mode === "preview" ? "Preview data cannot create an application record." : "The API result does not yet include the managed resume reference required to prepare this proposal."}</p>`;
   const prepareButton = $("[data-prepare]");
   const prepareNote = $("[data-detail-note]");
   prepareNote?.setAttribute("id", "prepare-note");
@@ -128,12 +137,12 @@ async function runMatch(event) {
     const run = await globalThis.TalentGraphApi.runSearch({ apiBase: state.apiBase, token: state.token, query, resume: $("#resume").files[0] });
     workflow = workflow.transition({ type: run.status === "empty" ? "empty" : "success", run });
     if (workflow.status === "error") throw new Error(workflow.error);
-    state.matches = run.matches; state.mode = "live"; state.selectedId = state.matches[0]?.id || null; syncUrlState();
+    state.matches = run.matches; state.tailoredResumes = run.tailoredResumes || []; state.mode = "live"; state.selectedId = state.matches[0]?.id || null; syncUrlState();
     $("[data-table-error]").hidden = true; renderRows(); renderDetail(); renderGaps(); setConnection(true);
     setStatus(workflow.status === "empty" ? "No matched roles found. Try a broader role brief." : `Loaded ${state.matches.length} matched role${state.matches.length === 1 ? "" : "s"}.`);
   } catch (error) {
     workflow = workflow.transition({ type: "error", error: error.message || "The job search could not be completed. Try again." });
-    state.matches = []; state.selectedId = null; state.mode = "preview"; syncUrlState();
+    state.matches = []; state.tailoredResumes = []; state.selectedId = null; state.mode = "preview"; syncUrlState();
     $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = workflow.error;
     setConnection(false); renderRows(); renderDetail(); renderGaps(); setStatus(workflow.error, true);
   }

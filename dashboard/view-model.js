@@ -26,6 +26,10 @@
     return value.map(String);
   }
 
+  function normalizedKey(value) {
+    return String(value).trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, "");
+  }
+
   function normalizeMatch(match, index) {
     if (!isRecord(match)) throw new Error("Each match must be an object.");
 
@@ -56,9 +60,25 @@
         throw new Error("matches must be an array.");
       }
       const matches = (payload.matches || []).map(normalizeMatch);
+      const tailored = payload.tailored_resumes === undefined ? [] : payload.tailored_resumes;
+      if (!Array.isArray(tailored)) throw new Error("tailored_resumes must be an array.");
+      const tailoredJobIds = new Set();
+      const tailoredResumes = tailored.map((item) => {
+        const hasJobId = isRecord(item) && (item.job_id !== undefined || item.id !== undefined);
+        const jobId = hasJobId ? item.job_id ?? item.id : null;
+        if (!isRecord(item) || typeof item.job_title !== "string" || !item.job_title.trim() || typeof item.company !== "string" || !item.company.trim() || typeof item.tailored_summary !== "string" || !item.tailored_summary.trim() || !Array.isArray(item.tailored_bullets) || !item.tailored_bullets.length || !item.tailored_bullets.every((bullet) => typeof bullet === "string" && bullet.trim()) || !Array.isArray(item.skill_gaps) || !item.skill_gaps.every((gap) => typeof gap === "string" && gap.trim()) || (hasJobId && ((typeof jobId !== "string" && typeof jobId !== "number") || !String(jobId).trim()))) throw new Error("Invalid tailored resume.");
+        const match = hasJobId
+          ? matches.find((role) => normalizedKey(role.id) === normalizedKey(jobId))
+          : matches.find((role) => normalizedKey(role.title) === normalizedKey(item.job_title) && normalizedKey(role.company) === normalizedKey(item.company));
+        if (!match) throw new Error("Tailored resume does not match a returned job.");
+        if (tailoredJobIds.has(match.id)) throw new Error("Duplicate tailored resume.");
+        tailoredJobIds.add(match.id);
+        return { jobId: match.id, jobTitle: item.job_title, company: item.company, summary: item.tailored_summary, bullets: item.tailored_bullets, gaps: item.skill_gaps };
+      });
       return {
         status: matches.length ? "ready" : "empty",
         matches,
+        tailoredResumes,
         error: null
       };
     } catch (_error) {
