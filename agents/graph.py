@@ -10,7 +10,7 @@ from agents.tracer import get_tracer
 import sys
 
 
-def build_graph():
+def build_graph(model=None):
     """
     Builds and compiles the TalentGraph agent graph.
     Complete 5-agent graph with critique retry loop.
@@ -18,11 +18,11 @@ def build_graph():
 
     graph = StateGraph(TalentGraphState)
 
-    graph.add_node("intake", intake_agent)
+    graph.add_node("intake", lambda state: intake_agent(state, model=model))
     graph.add_node("retrieval", retrieval_agent)
     graph.add_node("analysis", analysis_agent)
     graph.add_node("critique", critique_agent)
-    graph.add_node("tailoring", tailoring_agent)
+    graph.add_node("tailoring", lambda state: tailoring_agent(state, model=model))
     graph.add_node("response", response_agent)
 
     graph.set_entry_point("intake")

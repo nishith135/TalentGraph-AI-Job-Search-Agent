@@ -18,6 +18,34 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(line_buffering=True)
 
 
+def _is_valid_result_schema(result: dict) -> bool:
+    """Keep evals focused on the graph contract, not model wording."""
+
+    filters = result.get("original_filters")
+    gap_analysis = result.get("gap_analysis")
+    if not isinstance(filters, dict) or not isinstance(gap_analysis, dict):
+        return False
+    if not isinstance(filters.get("required_skills"), list):
+        return False
+    if not all(isinstance(skill, str) for skill in filters["required_skills"]):
+        return False
+    if not isinstance(gap_analysis.get("total_jobs_analyzed"), int):
+        return False
+    if not isinstance(gap_analysis.get("missing_skills_summary"), dict):
+        return False
+    if not isinstance(gap_analysis.get("per_job"), list):
+        return False
+    if not isinstance(result.get("retry_count"), int):
+        return False
+    if not isinstance(result.get("critique_passed"), bool):
+        return False
+    return True
+
+
+def _contains_skill(text: str, skill: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(skill.strip())}(?!\w)", text, re.IGNORECASE) is not None
+
+
 def run_single_test(app, test_case: dict) -> dict:
     """
     Runs one test case through the live pipeline.
@@ -29,6 +57,7 @@ def run_single_test(app, test_case: dict) -> dict:
         "user_query": test_case["query"],
         "resume_path": "data/NISHITH_KASHIMALLA_CV.pdf",
         "filters": None,
+        "original_filters": None,
         "retrieved_jobs": None,
         "gap_analysis": None,
         "critique_passed": None,
@@ -40,13 +69,13 @@ def run_single_test(app, test_case: dict) -> dict:
 
     # Run the full pipeline
     result = app.invoke(initial_state)
-    print(f"  DEBUG original_filters: {result.get('original_filters')}")
-    print(f"  DEBUG filters: {result.get('filters')}")
+    schema_passed = _is_valid_result_schema(result)
 
     # Pull out what we need to check
     actual_filters = result.get("original_filters") or {}
-    actual_jobs = result.get("gap_analysis", {}).get("total_jobs_analyzed") or 0
-    actual_gaps = result.get("gap_analysis", {}).get("missing_skills_summary") or {}
+    gap_analysis = result.get("gap_analysis") or {}
+    actual_jobs = gap_analysis.get("total_jobs_analyzed") or 0
+    actual_gaps = gap_analysis.get("missing_skills_summary") or {}
     actual_retry = result.get("retry_count") or 0
 
     # -------------------------
@@ -91,7 +120,6 @@ def run_single_test(app, test_case: dict) -> dict:
     else:
         gap_passed = expected_gap_skills.issubset(actual_gap_skills)
     
-    print(f"  DEBUG retry: actual={actual_retry}, expected={test_case['expected_retry_count']}")
     # -------------------------
     # Check 4: Retry count (-1 means skip this check)
     # -------------------------
@@ -116,7 +144,7 @@ def run_single_test(app, test_case: dict) -> dict:
             gaps = set(s.lower() for s in tr.get("skill_gaps") or [])
             all_forbidden = forbidden_skills.union(gaps)
             for skill in all_forbidden:
-                if re.search(rf"\b{re.escape(skill)}\b", combined_text):
+                if _contains_skill(combined_text, skill):
                     print(f"  FAIL: Absent skill '{skill}' detected in tailored text for {tr.get('job_title')}")
                     tailoring_passed = False
                     break
@@ -126,11 +154,12 @@ def run_single_test(app, test_case: dict) -> dict:
     # -------------------------
     # Compile result
     # -------------------------
-    checks_list = [filter_passed, job_count_passed, gap_passed, retry_passed]
-    total_checks = 4
+    critique_passed = result.get("critique_passed") == test_case.get("expected_critique_pass")
+    checks_list = [schema_passed, filter_passed, job_count_passed, gap_passed, retry_passed, critique_passed]
+    total_checks = 6
     if tailoring_checked:
         checks_list.append(tailoring_passed)
-        total_checks = 5
+        total_checks += 1
 
     checks_passed = sum(checks_list)
 
@@ -139,9 +168,11 @@ def run_single_test(app, test_case: dict) -> dict:
         "notes": test_case["notes"],
         "query": test_case["query"],
         "filter_passed": filter_passed,
+        "schema_passed": schema_passed,
         "job_count_passed": job_count_passed,
         "gap_passed": gap_passed,
         "retry_passed": retry_passed,
+        "critique_passed": critique_passed,
         "tailoring_checked": tailoring_checked,
         "tailoring_passed": tailoring_passed,
         "checks_passed": checks_passed,
@@ -153,7 +184,7 @@ def run_single_test(app, test_case: dict) -> dict:
     }
 
 
-def run_eval_harness():
+def run_eval_harness(app=None):
     """
     Runs all test cases and prints a full report.
     """
@@ -164,7 +195,7 @@ def run_eval_harness():
     print(f"Running {len(GOLDEN_DATASET)} test cases...\n")
 
     # Build the graph once — reuse across all test cases
-    app = build_graph()
+    app = app or build_graph()
 
     results = []
     for i, test_case in enumerate(GOLDEN_DATASET, 1):
@@ -175,9 +206,11 @@ def run_eval_harness():
         # Show pass/fail per check inline
         checks = [
             ("Filters", result["filter_passed"]),
+            ("Schema", result["schema_passed"]),
             ("Job count", result["job_count_passed"]),
             ("Gaps", result["gap_passed"]),
-            ("Retries", result["retry_passed"])
+            ("Retries", result["retry_passed"]),
+            ("Critique", result["critique_passed"])
         ]
         if result.get("tailoring_checked"):
             checks.append(("Tailoring purity", result["tailoring_passed"]))
@@ -209,12 +242,16 @@ def run_eval_harness():
             failed_checks = []
             if not r["filter_passed"]:
                 failed_checks.append("Filters")
+            if not r["schema_passed"]:
+                failed_checks.append("Schema")
             if not r["job_count_passed"]:
                 failed_checks.append("Job count")
             if not r["gap_passed"]:
                 failed_checks.append("Gaps")
             if not r["retry_passed"]:
                 failed_checks.append("Retries")
+            if not r["critique_passed"]:
+                failed_checks.append("Critique")
             if r.get("tailoring_checked") and not r["tailoring_passed"]:
                 failed_checks.append("Tailoring purity")
             print(f"    {r['id']} — failed: {', '.join(failed_checks)}")

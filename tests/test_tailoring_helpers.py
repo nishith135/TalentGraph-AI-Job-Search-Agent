@@ -39,7 +39,7 @@ def test_tailoring_propagates_retrieved_job_identity(monkeypatch) -> None:
             return FakeChain()
 
     monkeypatch.setattr(tailoring_module, "TAILORING_PROMPT", FakePrompt())
-    monkeypatch.setattr(tailoring_module, "ChatOllama", lambda **_kwargs: object())
+    monkeypatch.setattr(tailoring_module, "get_chat_model", lambda **_kwargs: object())
     monkeypatch.setattr(tailoring_module, "_load_resume_text_safe", lambda _path: "")
 
     result = tailoring_module.tailoring_agent({

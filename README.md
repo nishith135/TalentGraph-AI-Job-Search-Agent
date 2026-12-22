@@ -155,6 +155,13 @@ SUPABASE_URL=your_url
 SUPABASE_KEY=your_key
 ```
 
+The agent model contract is `LLM_PROVIDER` and `LLM_MODEL`. It defaults to the
+local Ollama model `qwen2:7b`, so no paid service is required. Set
+`LLM_PROVIDER=ollama` for another local Ollama model, or use
+`LLM_PROVIDER=google` with `GOOGLE_API_KEY` for Gemini. `OLLAMA_MODEL` and
+`GOOGLE_MODEL` remain supported as compatibility fallbacks when `LLM_MODEL` is
+unset.
+
 ```bash
 # Fetch and process jobs
 python -m pipeline
@@ -180,7 +187,7 @@ Every change is tested against a 13-case golden dataset before it's trusted. The
 
 ```
 Test cases : 13/13 passed
-Checks     : 55/55 passed
+Checks     : 81/81 passed
 Score      : 100%
 ```
 
@@ -203,7 +210,7 @@ The same eval infrastructure will gate the application layer — no resume gets 
 - **Resume Tailoring Agent** — local Ollama `qwen2:7b` with strict anti-hallucination sanitization ensuring missing skills are reported as gaps and never written into the resume
 - **FastAPI backend API** — `GET /health` and `POST /run` (multipart query + PDF resume) with CORS enabled for UI consumption
 - CLI entry point
-- Eval harness — 13-case golden dataset with tailoring purity assertions, 100% pass rate (55/55 checks)
+- Eval harness — 13-case golden dataset with schema, retrieval, gap, retry, critique, and tailoring-purity assertions
 - Langfuse observability with tracing spans across all agents
 - GitHub Actions CI eval gate
 

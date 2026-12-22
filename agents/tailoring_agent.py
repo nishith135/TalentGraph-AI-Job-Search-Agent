@@ -2,11 +2,12 @@ from pathlib import Path
 import re
 import json
 import pdfplumber
-from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 from agents.state import TalentGraphState
 from agents.tracer import get_tracer
+from agents.model import get_chat_model
+from typing import Any
 
 TAILORING_PROMPT = ChatPromptTemplate.from_template("""You are a resume tailoring agent.
 Tailor the candidate's resume for the target job(s).
@@ -115,7 +116,7 @@ def _parse_tailoring_response(raw: str) -> list[TailoredResumeResponse]:
     return parsed
 
 
-def tailoring_agent(state: TalentGraphState) -> TalentGraphState:
+def tailoring_agent(state: TalentGraphState, model: Any | None = None) -> TalentGraphState:
     print("\n[ TAILORING AGENT ] Tailoring resumes for top jobs...")
 
     tracer = get_tracer()
@@ -176,8 +177,7 @@ def tailoring_agent(state: TalentGraphState) -> TalentGraphState:
 
     jobs_block = "\n".join(jobs_lines)
 
-    # Local Ollama qwen2:7b only with compact context and prediction limits for production speed
-    llm = ChatOllama(model="qwen2:7b", temperature=0.1, num_ctx=1024, num_predict=350)
+    llm = model if model is not None else get_chat_model(temperature=0.1, num_ctx=1024, num_predict=350)
     chain = TAILORING_PROMPT | llm
 
     tailored_resumes = []

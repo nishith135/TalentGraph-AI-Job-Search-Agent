@@ -1,9 +1,10 @@
-from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
 from agents.state import TalentGraphState
 from agents.tracer import get_tracer
+from agents.model import get_chat_model
 import json
 import re
+from typing import Any
 
 INTAKE_PROMPT = ChatPromptTemplate.from_template("""
 You are a job search assistant. Extract structured filters from the user's query.
@@ -22,7 +23,7 @@ Return only the JSON. No explanation. No markdown.
 """)
 
 
-def intake_agent(state: TalentGraphState) -> TalentGraphState:
+def intake_agent(state: TalentGraphState, model: Any | None = None) -> TalentGraphState:
     print("\n[ INTAKE AGENT ] Parsing user query...")
     print(f"  Query: {state['user_query']}")
 
@@ -34,7 +35,7 @@ def intake_agent(state: TalentGraphState) -> TalentGraphState:
         input={"query": state["user_query"]}
     ) if (tracer and hasattr(tracer, "span")) else None
 
-    llm = ChatOllama(model="qwen2:7b", temperature=0.0)
+    llm = model if model is not None else get_chat_model(temperature=0.0)
     chain = INTAKE_PROMPT | llm
 
     response = chain.invoke({"query": state["user_query"]})
