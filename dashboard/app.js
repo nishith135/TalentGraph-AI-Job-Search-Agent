@@ -52,7 +52,7 @@ function renderWorkflow() {
 
 function renderRows() {
   const rows = $("[data-role-rows]");
-  rows.innerHTML = state.matches.map((role) => `<tr class="${role.id === state.selectedId ? "is-selected" : ""}" data-role-id="${escapeHtml(role.id)}" tabindex="0"><td><span class="role-title">${escapeHtml(role.title)}</span><span class="role-company">${escapeHtml(role.company)}</span></td><td>${escapeHtml(role.source)}</td><td><span class="fit-score">${escapeHtml(role.score)}</span><span class="fit-label">${escapeHtml(role.label)}</span></td><td><button class="row-action" type="button" data-select-role="${escapeHtml(role.id)}">Inspect</button></td></tr>`).join("");
+  rows.innerHTML = state.matches.map((role) => `<tr class="${role.id === state.selectedId ? "is-selected" : ""}" data-role-id="${escapeHtml(role.id)}" tabindex="0" aria-selected="${role.id === state.selectedId}"><td><span class="role-title">${escapeHtml(role.title)}</span><span class="role-company">${escapeHtml(role.company)}</span></td><td>${escapeHtml(role.source)}</td><td><span class="fit-score">${escapeHtml(role.score)}</span><span class="fit-label">${escapeHtml(role.label)}</span></td><td><button class="row-action" type="button" data-select-role="${escapeHtml(role.id)}">Inspect</button></td></tr>`).join("");
   $("[data-result-count]").textContent = state.mode === "preview" ? "Preview rows" : `${state.matches.length} matched roles`;
   const isEmpty = workflow.status === "empty" || (workflow.status === "idle" && state.matches.length === 0);
   const isLoading = workflow.status === "loading";
@@ -70,6 +70,10 @@ function renderDetail() {
   if (!role) { $("[data-detail-content]").innerHTML = "<p>Choose a role to inspect its evidence.</p>"; return; }
   $("[data-detail-id]").textContent = role.id.startsWith("preview") ? "Preview 01" : role.id.slice(0, 8);
   $("[data-detail-content]").innerHTML = `<h3 id="detail-title">${escapeHtml(role.title)}</h3><p class="detail-company">${escapeHtml(role.company)} — ${escapeHtml(role.source)}</p><hr class="detail-rule"><span class="detail-label">Match summary</span><p class="detail-summary">${escapeHtml(role.summary)}</p><hr class="detail-rule"><span class="detail-label">Evidence register</span><ul class="evidence-list">${role.evidence.map(([name, value]) => `<li><span>${escapeHtml(name)}</span><span class="num">${escapeHtml(value)}</span></li>`).join("")}</ul><div class="detail-actions"><button class="btn btn--primary btn--wide" type="button" data-prepare aria-disabled="true" disabled>Prepare application review</button><button class="btn btn--quiet btn--wide" type="button" data-open-gaps>Open skill gaps</button></div><p class="detail-note" data-detail-note>${state.mode === "preview" ? "Preview data cannot create an application record." : "The API result does not yet include the managed resume reference required to prepare this proposal."}</p>`;
+  const prepareButton = $("[data-prepare]");
+  const prepareNote = $("[data-detail-note]");
+  prepareNote?.setAttribute("id", "prepare-note");
+  prepareButton?.setAttribute("aria-describedby", "prepare-note");
   $("[data-open-gaps]")?.addEventListener("click", () => activateViewWithUrl("gaps"));
 }
 
@@ -84,9 +88,12 @@ function selectRole(id) {
   captureHistoryScroll();
   state.selectedId = id;
   renderRows(); renderDetail();
+  $$('[data-role-id]').find((row) => row.dataset.roleId === id)?.focus();
   syncUrlState({ mode: "push" });
 }
-function activateView(view) { const target = document.getElementById(view); if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); $$('.view-switch [data-view]').forEach((tab) => { const active = tab.dataset.view === view; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); }); }
+function prefersReducedMotion() { return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true; }
+function scrollBehavior() { return prefersReducedMotion() ? "auto" : "smooth"; }
+function activateView(view) { const target = document.getElementById(view); if (target) target.scrollIntoView({ behavior: scrollBehavior(), block: "start" }); $$('.view-switch [data-view]').forEach((tab) => { const active = tab.dataset.view === view; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); }); }
 function setStatus(message, error = false) { const element = $("[data-form-status]"); element.textContent = message; element.classList.toggle("is-error", error); }
 function activateViewWithUrl(view, options = {}) {
   const nextView = ["matches", "gaps", "applications"].includes(view) ? view : "matches";
@@ -94,7 +101,7 @@ function activateViewWithUrl(view, options = {}) {
   if (options.updateUrl !== false && changed) captureHistoryScroll();
   state.activeView = nextView;
   const target = document.getElementById(state.activeView);
-  if (options.scroll !== false && target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (options.scroll !== false && target) target.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   $$('.view-switch [data-view]').forEach((tab) => { const active = tab.dataset.view === state.activeView; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); });
   $$('.primary-nav [data-view]').forEach((link) => { const active = link.dataset.view === state.activeView; link.classList.toggle("is-current", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); });
   if (options.updateUrl !== false) syncUrlState({ mode: options.push && changed ? "push" : "replace" });
@@ -134,13 +141,17 @@ async function runMatch(event) {
 }
 
 function initSettings() {
-  const dialog = $("[data-settings-dialog]"); $("[data-open-settings]").addEventListener("click", () => { $("#api-base").value = state.apiBase; $("#api-token").value = state.token; dialog.showModal(); });
+  const dialog = $("[data-settings-dialog]");
+  const trigger = $("[data-open-settings]");
+  const restoreTriggerFocus = () => { const restore = () => trigger.focus(); if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(restore); else restore(); };
+  trigger.addEventListener("click", () => { $("#api-base").value = state.apiBase; $("#api-token").value = state.token; dialog.showModal(); });
   $("[data-save-settings]").addEventListener("click", () => { state.apiBase = $("#api-base").value.trim() || "http://127.0.0.1:8000"; state.token = $("#api-token").value.trim(); sessionStorage.setItem("tg-api-base", state.apiBase); sessionStorage.setItem("tg-token", state.token); setStatus("Connection saved for this browser session."); dialog.close(); });
+  dialog.addEventListener("close", restoreTriggerFocus);
 }
 
 $("[data-query-form]").addEventListener("submit", runMatch); initSettings(); renderRows(); renderDetail(); renderGaps();
 $$('[data-view]').forEach((tab) => tab.addEventListener("click", (event) => { event.preventDefault(); activateViewWithUrl(tab.dataset.view, { push: true }); }));
-$("[data-focus-query]").addEventListener("click", () => { $("#query").focus(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+$("[data-focus-query]").addEventListener("click", () => { $("#query").focus(); window.scrollTo({ top: 0, behavior: scrollBehavior() }); });
 $("[data-retry]").addEventListener("click", () => { $("#query").value = workflow.query; $("[data-query-form]").requestSubmit(); });
 window.addEventListener("popstate", (event = {}) => { const urlState = readUrlState(); state.selectedId = urlState.selectedRole || state.matches[0]?.id || null; renderRows(); renderDetail(); activateViewWithUrl(urlState.view, { scroll: false, updateUrl: false }); restoreScroll(event.state?.dashboard?.scrollY); });
 syncUrlState();
