@@ -303,10 +303,13 @@ def test_primary_navigation_declares_url_aware_views() -> None:
 
 def test_workbench_sections_use_navigation_links_not_tabs() -> None:
     html = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "dashboard" / "app.js").read_text(encoding="utf-8")
     assert '<nav class="view-switch" aria-label="Workbench sections">' in html
     assert 'role="tab"' not in html
     assert 'role="tabpanel"' not in html
     assert 'aria-controls="matches-panel"' not in html
+    assert 'aria-selected' not in html
+    assert 'aria-selected="${role.id === state.selectedId}"' in app
     assert '<div class="panel table-panel" id="matches-panel" data-panel="matches">' in html
     assert '<div class="panel table-panel" id="matches-panel" aria-labelledby="matches-title"' not in html
     assert 'href="#matches" aria-current="location" data-view="matches"' in html
