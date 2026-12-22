@@ -93,7 +93,7 @@ function selectRole(id) {
 }
 function prefersReducedMotion() { return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true; }
 function scrollBehavior() { return prefersReducedMotion() ? "auto" : "smooth"; }
-function activateView(view) { const target = document.getElementById(view); if (target) target.scrollIntoView({ behavior: scrollBehavior(), block: "start" }); $$('.view-switch [data-view]').forEach((tab) => { const active = tab.dataset.view === view; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); }); }
+function activateView(view) { const target = document.getElementById(view); if (target) target.scrollIntoView({ behavior: scrollBehavior(), block: "start" }); }
 function setStatus(message, error = false) { const element = $("[data-form-status]"); element.textContent = message; element.classList.toggle("is-error", error); }
 function activateViewWithUrl(view, options = {}) {
   const nextView = ["matches", "gaps", "applications"].includes(view) ? view : "matches";
@@ -102,7 +102,7 @@ function activateViewWithUrl(view, options = {}) {
   state.activeView = nextView;
   const target = document.getElementById(state.activeView);
   if (options.scroll !== false && target) target.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-  $$('.view-switch [data-view]').forEach((tab) => { const active = tab.dataset.view === state.activeView; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); });
+  $$('.view-switch [data-view]').forEach((link) => { const active = link.dataset.view === state.activeView; link.classList.toggle("is-active", active); if (active) link.setAttribute("aria-current", "location"); else link.removeAttribute("aria-current"); });
   $$('.primary-nav [data-view]').forEach((link) => { const active = link.dataset.view === state.activeView; link.classList.toggle("is-current", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); });
   if (options.updateUrl !== false) syncUrlState({ mode: options.push && changed ? "push" : "replace" });
 }
@@ -145,7 +145,17 @@ function initSettings() {
   const trigger = $("[data-open-settings]");
   const restoreTriggerFocus = () => { const restore = () => trigger.focus(); if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(restore); else restore(); };
   trigger.addEventListener("click", () => { $("#api-base").value = state.apiBase; $("#api-token").value = state.token; dialog.showModal(); });
-  $("[data-save-settings]").addEventListener("click", () => { state.apiBase = $("#api-base").value.trim() || "http://127.0.0.1:8000"; state.token = $("#api-token").value.trim(); sessionStorage.setItem("tg-api-base", state.apiBase); sessionStorage.setItem("tg-token", state.token); setStatus("Connection saved for this browser session."); dialog.close(); });
+  $("[data-save-settings]").addEventListener("click", () => {
+    const apiBase = $("#api-base").value.trim() || "http://127.0.0.1:8000";
+    if (!globalThis.TalentGraphApi.isAllowedApiOrigin(apiBase)) {
+      const message = "Connection blocked: use the same dashboard origin or a localhost/127.0.0.1 API. Remote origins require a trusted deployment allowlist.";
+      const settingsStatus = $("[data-settings-status]");
+      if (settingsStatus) settingsStatus.textContent = message;
+      setStatus(message, true);
+      return;
+    }
+    state.apiBase = apiBase; state.token = $("#api-token").value.trim(); sessionStorage.setItem("tg-api-base", state.apiBase); sessionStorage.setItem("tg-token", state.token); setStatus("Connection saved for this browser session."); dialog.close();
+  });
   dialog.addEventListener("close", restoreTriggerFocus);
 }
 

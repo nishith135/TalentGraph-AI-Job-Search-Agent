@@ -7,6 +7,7 @@
     422: "The role brief or resume could not be validated. Check the inputs and try again.",
     500: "The job search could not be completed. Try again."
   });
+  const ORIGIN_ERROR = "Connection blocked: use the same dashboard origin or a localhost/127.0.0.1 API. Remote origins require a trusted deployment allowlist; the token was not sent.";
 
   class DashboardError extends Error {
     constructor(message, code = "request_failed", status = 0) {
@@ -23,7 +24,30 @@
     return new DashboardError("The TalentGraph API is unavailable. Check the connection and try again.", "http_error", status);
   }
 
+  function configuredOrigins() {
+    const configured = global.TalentGraphConfig && global.TalentGraphConfig.allowedApiOrigins;
+    return Array.isArray(configured) ? configured : [];
+  }
+
+  function isAllowedApiOrigin(apiBase, pageOrigin = global.location && global.location.origin) {
+    let target;
+    let page;
+    try {
+      target = new URL(String(apiBase || ""), pageOrigin || undefined);
+      page = pageOrigin ? new URL(pageOrigin) : null;
+    } catch (_error) {
+      return false;
+    }
+    if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) return false;
+    if (page && target.origin === page.origin) return true;
+    if (["localhost", "127.0.0.1"].includes(target.hostname)) return true;
+    return configuredOrigins().some((origin) => {
+      try { return new URL(origin).origin === target.origin; } catch (_error) { return false; }
+    });
+  }
+
   async function runSearch({ apiBase, token, query, resume }) {
+    if (!isAllowedApiOrigin(apiBase)) throw new DashboardError(ORIGIN_ERROR, "unsafe_origin");
     const controller = new AbortController();
     let timedOut = false;
     const timeout = setTimeout(() => {
@@ -63,5 +87,5 @@
     }
   }
 
-  global.TalentGraphApi = Object.freeze({ DashboardError, runSearch, toUserError });
+  global.TalentGraphApi = Object.freeze({ DashboardError, isAllowedApiOrigin, runSearch, toUserError });
 })(globalThis);

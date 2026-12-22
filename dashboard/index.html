@@ -89,11 +89,11 @@
               <h2 id="matches-title">Fit ledger</h2>
               <p>Matched roles are ordered for review. Select a row to inspect the evidence.</p>
             </div>
-            <div class="view-switch" role="tablist" aria-label="Workbench views">
-              <button class="view-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="matches-panel" data-view="matches">Matches</button>
-              <button class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="gaps-panel" data-view="gaps">Gaps</button>
-              <button class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="applications-panel" data-view="applications">Applications</button>
-            </div>
+            <nav class="view-switch" aria-label="Workbench sections">
+              <a class="view-tab is-active" href="#matches" aria-current="location" data-view="matches">Matches</a>
+              <a class="view-tab" href="#gaps" data-view="gaps">Gaps</a>
+              <a class="view-tab" href="#applications" data-view="applications">Applications</a>
+            </nav>
           </div>
 
           <div class="ledger-layout">
@@ -162,7 +162,7 @@
     <dialog class="settings-dialog" data-settings-dialog aria-labelledby="settings-title">
       <form method="dialog" class="dialog-form" data-settings-form>
         <div class="dialog-head"><h2 id="settings-title">API connection</h2><button class="icon-btn" type="submit" value="cancel" aria-label="Close connection settings">Close</button></div>
-        <p class="dialog-copy">Credentials stay in this browser session and are never committed to the project.</p>
+        <p class="dialog-copy">Credentials stay in this browser session and are never committed to the project. Same-origin and local APIs are allowed; remote APIs require a trusted deployment allowlist.</p>
         <div class="field"><label for="api-base">API base URL</label><input id="api-base" name="api-base" type="url" value="http://127.0.0.1:8000" inputmode="url" /></div>
         <div class="field"><label for="api-token">Local access token <span>(optional for preview)</span></label><input id="api-token" name="api-token" type="password" autocomplete="off" /></div>
         <div class="dialog-actions"><button class="btn btn--quiet" type="submit" value="cancel">Cancel</button><button class="btn btn--primary" type="button" data-save-settings>Save connection</button></div>

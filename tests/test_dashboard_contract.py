@@ -165,6 +165,26 @@ def test_zero_matches_is_an_empty_run() -> None:
     assert result == {"status": "empty", "matches": [], "error": None}
 
 
+def test_error_status_is_a_safe_error_state() -> None:
+    result = run_node(
+        "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({status: 'error', matches: []})))"
+    )
+    assert result["status"] == "error"
+    assert result["matches"] == []
+    assert result["error"] == "The API returned an invalid match result. Try the run again."
+
+
+def test_empty_match_row_is_not_fabricated_into_ready_data() -> None:
+    result = run_node("console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({status: 'success', matches: [{}]})))")
+    assert result["status"] == "error"
+    assert result["matches"] == []
+
+
+def test_valid_zero_matches_with_success_status_is_empty() -> None:
+    result = run_node("console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({status: 'success', matches: []})))")
+    assert result == {"status": "empty", "matches": [], "error": None}
+
+
 def test_malformed_match_is_a_safe_error_state() -> None:
     result = run_node(
         "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: [{id: 'job-1', matched_skills: 'Python'}]})))"
@@ -186,6 +206,29 @@ console.log(JSON.stringify({ status: run.status, auth: request.headers.Authoriza
 """
     )
     assert result == {"status": "ready", "auth": "Bearer secret-token", "query": "backend engineer", "resume": "resume.pdf"}
+
+
+def test_api_origin_policy_allows_local_and_same_origin_but_rejects_arbitrary_remote() -> None:
+    result = run_node(
+        "console.log(JSON.stringify({local: TalentGraphApi.isAllowedApiOrigin('http://127.0.0.1:8000', 'https://app.example.test'), same: TalentGraphApi.isAllowedApiOrigin('https://app.example.test/api', 'https://app.example.test'), remote: TalentGraphApi.isAllowedApiOrigin('https://evil.example.test', 'https://app.example.test')}))"
+    )
+    assert result == {"local": True, "same": True, "remote": False}
+
+
+def test_api_client_does_not_send_token_to_arbitrary_remote_origin() -> None:
+    result = run_node_async(
+        """
+let fetchCalled = false;
+globalThis.fetch = async () => { fetchCalled = true; return { ok: true, json: async () => ({ status: 'success', matches: [] }) }; };
+try { await TalentGraphApi.runSearch({ apiBase: 'https://evil.example.test', token: 'secret-token', query: 'backend engineer' }); }
+catch (error) { console.log(JSON.stringify({ code: error.code, message: error.message, fetchCalled })); }
+"""
+    )
+    assert result == {
+        "code": "unsafe_origin",
+        "message": "Connection blocked: use the same dashboard origin or a localhost/127.0.0.1 API. Remote origins require a trusted deployment allowlist; the token was not sent.",
+        "fetchCalled": False,
+    }
 
 
 def test_api_client_maps_http_network_and_abort_errors_to_safe_messages() -> None:
@@ -256,6 +299,14 @@ def test_primary_navigation_declares_url_aware_views() -> None:
     html = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
     assert 'href="#gaps" data-view="gaps"' in html
     assert 'href="#applications" data-view="applications"' in html
+
+
+def test_workbench_sections_use_navigation_links_not_tabs() -> None:
+    html = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
+    assert '<nav class="view-switch" aria-label="Workbench sections">' in html
+    assert 'role="tab"' not in html
+    assert 'aria-controls="matches-panel"' not in html
+    assert 'href="#matches" aria-current="location" data-view="matches"' in html
 
 
 def test_dashboard_run_guards_loading_states_navigation_and_popstate() -> None:
