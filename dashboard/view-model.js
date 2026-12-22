@@ -2,6 +2,7 @@
   "use strict";
 
   const SAFE_ERROR = "The API returned an invalid match result. Try the run again.";
+  const STAGES = new Set(["brief", "retrieve", "match", "tailor", "review"]);
 
   function isRecord(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -53,8 +54,9 @@
   function normalizeRunResponse(payload) {
     try {
       if (!isRecord(payload)) throw new Error("The API response must be an object.");
+      const stage = typeof payload.stage === "string" && STAGES.has(payload.stage) ? payload.stage : null;
       if (payload.status !== undefined && payload.status !== "success") {
-        throw new Error("The API returned a non-success status.");
+        return { status: "error", matches: [], tailoredResumes: [], error: SAFE_ERROR, stage };
       }
       if (payload.matches !== undefined && !Array.isArray(payload.matches)) {
         throw new Error("matches must be an array.");
@@ -85,7 +87,7 @@
         error: null
       };
     } catch (_error) {
-      return { status: "error", matches: [], error: SAFE_ERROR };
+      return { status: "error", matches: [], tailoredResumes: [], error: SAFE_ERROR, stage: null };
     }
   }
 

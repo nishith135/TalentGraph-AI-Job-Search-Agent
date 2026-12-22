@@ -74,7 +74,11 @@
         throw new DashboardError("The API returned an invalid match result. Try the run again.", "invalid_response");
       }
       const run = global.TalentGraphViewModel.normalizeRunResponse(payload);
-      if (run.status === "error") throw new DashboardError(run.error, "invalid_response");
+      if (run.status === "error") {
+        const error = new DashboardError(run.error, "invalid_response");
+        error.stage = run.stage;
+        throw error;
+      }
       return run;
     } catch (error) {
       if (error instanceof DashboardError) throw error;

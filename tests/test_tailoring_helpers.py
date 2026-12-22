@@ -59,3 +59,32 @@ def test_tailoring_propagates_retrieved_job_identity(monkeypatch) -> None:
     })
 
     assert result["tailored_resumes"][0]["job_id"] == "42"
+
+
+def test_tailoring_only_passes_ollama_options_to_model_factory(monkeypatch) -> None:
+    class FakeChain:
+        def invoke(self, _payload):
+            return type("Response", (), {"content": "[]"})()
+
+    class FakePrompt:
+        def __or__(self, _llm):
+            return FakeChain()
+
+    seen = []
+    monkeypatch.setattr(tailoring_module, "TAILORING_PROMPT", FakePrompt())
+    monkeypatch.setattr(tailoring_module, "_load_resume_text_safe", lambda _path: "")
+    monkeypatch.setattr(tailoring_module, "get_chat_model", lambda **kwargs: seen.append(kwargs) or object())
+
+    state = {
+        "retrieved_jobs": [{"id": 42, "title": "Backend Engineer", "company": "Acme", "description": "Build APIs", "extracted_skills": ["Python"]}],
+        "gap_analysis": {"resume_skills": ["Python"], "per_job": [{"skills_matched": ["Python"], "skills_missing": []}]},
+        "resume_path": "resume.pdf",
+        "trace_id": None,
+    }
+    monkeypatch.setenv("LLM_PROVIDER", "google")
+    tailoring_module.tailoring_agent(state)
+    assert seen[-1] == {"temperature": 0.1}
+
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    tailoring_module.tailoring_agent(state)
+    assert seen[-1] == {"temperature": 0.1, "num_ctx": 1024, "num_predict": 350}

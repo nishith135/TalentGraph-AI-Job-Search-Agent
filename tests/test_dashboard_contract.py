@@ -217,6 +217,15 @@ def test_error_status_is_a_safe_error_state() -> None:
     assert result["error"] == "The API returned an invalid match result. Try the run again."
 
 
+def test_error_status_preserves_only_a_valid_api_stage() -> None:
+    result = run_node(
+        "console.log(JSON.stringify({generic: TalentGraphViewModel.normalizeRunResponse({status: 'error'}), staged: TalentGraphViewModel.normalizeRunResponse({status: 'error', stage: 'match'}), invalid: TalentGraphViewModel.normalizeRunResponse({status: 'error', stage: 'database'})}))"
+    )
+    assert result["generic"]["stage"] is None
+    assert result["staged"]["stage"] == "match"
+    assert result["invalid"]["stage"] is None
+
+
 def test_empty_match_row_is_not_fabricated_into_ready_data() -> None:
     result = run_node("console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({status: 'success', matches: [{}]})))")
     assert result["status"] == "error"
@@ -362,11 +371,11 @@ console.log(JSON.stringify({ loading: { status: loading.status, hasLoading: load
 ''')
     assert result == {
         "loading": {"status": "Live run in progress", "hasLoading": True},
-        "error": {"status": "Run stopped", "hasError": True},
+        "error": {"status": "Run stopped", "hasError": False},
     }
 
 
-def test_failed_run_rail_matches_failed_activity_stage_and_step() -> None:
+def test_failed_run_without_stage_keeps_rail_run_level() -> None:
     result = run_browser(r'''
 const form = selectors['[data-query-form]'];
 const submitEvent = { preventDefault() {}, currentTarget: form };
@@ -375,15 +384,43 @@ await form.listeners.submit(submitEvent);
 console.log(JSON.stringify({
   step: selectors['[data-workflow-step]'].textContent,
   currentStage: stages.find((item) => item.classList.contains('is-current')).dataset.stage,
-  failedStage: stages.find((item) => item.classList.contains('is-error')).dataset.stage,
+  failedStages: stages.filter((item) => item.classList.contains('is-error')).map((item) => item.dataset.stage),
   activityHasRetrieveError: selectors['[data-activity-list]'].innerHTML.includes('<strong>Retrieve</strong>') && selectors['[data-activity-list]'].innerHTML.includes('activity-stage--error')
 }));
 ''')
     assert result == {
-        "step": "Step 2 of 5",
-        "currentStage": "retrieve",
-        "failedStage": "retrieve",
-        "activityHasRetrieveError": True,
+        "step": "Step 1 of 5",
+        "currentStage": "brief",
+        "failedStages": [],
+        "activityHasRetrieveError": False,
+    }
+
+
+def test_failed_run_with_stage_marks_only_supplied_activity_stage() -> None:
+    result = run_node(
+        "let state = TalentGraphWorkflow.createWorkflowState({query: 'backend engineer'}).transition({type: 'error', error: 'Match failed.', stage: 'match'}); const activity = TalentGraphWorkflow.getActivityStages(state, {mode: 'preview'}); console.log(JSON.stringify({failed: activity.filter((stage) => stage.status === 'error').map((stage) => stage.id), detail: activity.find((stage) => stage.id === 'match').detail}));"
+    )
+    assert result == {"failed": ["match"], "detail": "Match failed."}
+
+
+def test_failed_run_without_stage_keeps_activity_failure_run_level() -> None:
+    result = run_browser(r'''
+const form = selectors['[data-query-form]'];
+const submitEvent = { preventDefault() {}, currentTarget: form };
+await form.listeners.submit(submitEvent);
+await form.listeners.submit(submitEvent);
+console.log(JSON.stringify({
+  step: selectors['[data-workflow-step]'].textContent,
+  failedStages: stages.filter((item) => item.classList.contains('is-error')).map((item) => item.dataset.stage),
+  hasRetrieveFailure: selectors['[data-activity-list]'].innerHTML.includes('<strong>Retrieve</strong>') && selectors['[data-activity-list]'].innerHTML.includes('activity-stage--error'),
+  note: selectors['[data-workflow-note]'].textContent
+}));
+''')
+    assert result == {
+        "step": "Step 1 of 5",
+        "failedStages": [],
+        "hasRetrieveFailure": False,
+        "note": "The run stopped before matching. Fix the connection or broaden the brief, then retry.",
     }
 
 

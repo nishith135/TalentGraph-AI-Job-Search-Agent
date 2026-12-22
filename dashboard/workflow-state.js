@@ -9,6 +9,7 @@
       status: STATES.has(seed.status) ? seed.status : "idle",
       run: seed.run || null,
       error: seed.error || null,
+      stage: seed.stage || null,
       query: seed.query || ""
     };
 
@@ -29,7 +30,7 @@
             return createWorkflowState({ status: action.run.status, query: state.query, run: action.run });
           case "error":
           case "fail":
-            return createWorkflowState({ status: "error", query: state.query, error: action.error || "The job search could not be completed." });
+            return createWorkflowState({ status: "error", query: state.query, error: action.error || "The job search could not be completed.", stage: action.stage || null });
           case "reset":
             return createWorkflowState();
           default:
@@ -60,7 +61,11 @@
       return stages;
     }
     if (state.status === "error") {
-      stages[1] = { id: "retrieve", label: "Retrieve", detail: state.error || "The current run could not be retrieved", status: "error" };
+      const failedStage = stages.find((stage) => stage.id === state.stage);
+      if (failedStage) {
+        const index = stages.indexOf(failedStage);
+        stages[index] = { ...failedStage, detail: state.error || "The current run failed at this stage", status: "error" };
+      }
       return stages;
     }
     if (isLive && ["ready", "empty"].includes(state.status)) {

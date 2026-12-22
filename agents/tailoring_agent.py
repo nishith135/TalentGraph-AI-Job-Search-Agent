@@ -1,6 +1,7 @@
 from pathlib import Path
 import re
 import json
+import os
 import pdfplumber
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
@@ -177,7 +178,13 @@ def tailoring_agent(state: TalentGraphState, model: Any | None = None) -> Talent
 
     jobs_block = "\n".join(jobs_lines)
 
-    llm = model if model is not None else get_chat_model(temperature=0.1, num_ctx=1024, num_predict=350)
+    if model is None:
+        model_options = {"temperature": 0.1}
+        if os.getenv("LLM_PROVIDER", "ollama").strip().lower() == "ollama":
+            model_options.update(num_ctx=1024, num_predict=350)
+        llm = get_chat_model(**model_options)
+    else:
+        llm = model
     chain = TAILORING_PROMPT | llm
 
     tailored_resumes = []

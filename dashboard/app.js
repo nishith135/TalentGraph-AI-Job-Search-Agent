@@ -156,7 +156,7 @@ async function runMatch(event) {
     $("[data-table-error]").hidden = true; renderRows(); renderDetail(); renderGaps(); setConnection(true);
     setStatus(workflow.status === "empty" ? "No matched roles found. Try a broader role brief." : `Loaded ${state.matches.length} matched role${state.matches.length === 1 ? "" : "s"}.`);
   } catch (error) {
-    workflow = workflow.transition({ type: "error", error: error.message || "The job search could not be completed. Try again." });
+    workflow = workflow.transition({ type: "error", error: error.message || "The job search could not be completed. Try again.", stage: error.stage });
     state.matches = []; state.tailoredResumes = []; state.selectedId = null; state.mode = "preview"; syncUrlState();
     $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = workflow.error;
     setConnection(false); renderRows(); renderDetail(); renderGaps(); setStatus(workflow.error, true);
