@@ -41,7 +41,7 @@ function captureHistoryScroll() {
 function renderWorkflow() {
   const hasTailoredData = state.mode === "live" && state.tailoredResumes.length > 0;
   const activity = globalThis.TalentGraphWorkflow.getActivityStages(workflow, state);
-  const currentStage = workflow.status === "loading" ? "retrieve" : workflow.status === "idle" ? "brief" : hasTailoredData ? "tailor" : "match";
+  const currentStage = workflow.status === "loading" ? "retrieve" : workflow.status === "idle" ? "brief" : workflow.status === "error" ? (activity.find((stage) => stage.status === "error")?.id || "brief") : hasTailoredData ? "tailor" : "match";
   $$('[data-stage]').forEach((item, index) => {
     item.classList.toggle("is-current", item.dataset.stage === currentStage);
     const stage = activity[index];
@@ -52,7 +52,7 @@ function renderWorkflow() {
     if (item.dataset.stage === "review") item.classList.toggle("is-locked", stage?.status === "idle");
     if (item.dataset.stage === currentStage) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
   });
-  const step = workflow.status === "loading" ? 2 : workflow.status === "idle" ? 1 : hasTailoredData ? 4 : 3;
+  const step = ["brief", "retrieve", "match", "tailor", "review"].indexOf(currentStage) + 1;
   $("[data-workflow-step]").textContent = `Step ${step} of 5`;
   $("[data-workflow-note]").textContent = workflow.status === "loading" ? "Retrieve is running. Tailoring and review will use only the returned live run." : workflow.status === "error" ? "The run stopped before matching. Fix the connection or broaden the brief, then retry." : state.mode === "preview" ? "Preview rows are clearly marked. Tailoring is unavailable until a live run." : hasTailoredData ? "A tailored draft is ready to review against the current live run." : "No tailored draft was returned by the current live run.";
   renderActivity(activity);

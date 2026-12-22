@@ -155,12 +155,12 @@ SUPABASE_URL=your_url
 SUPABASE_KEY=your_key
 ```
 
-The agent model contract is `LLM_PROVIDER` and `LLM_MODEL`. It defaults to the
-local Ollama model `qwen2:7b`, so no paid service is required. Set
-`LLM_PROVIDER=ollama` for another local Ollama model, or use
-`LLM_PROVIDER=google` with `GOOGLE_API_KEY` for Gemini. `OLLAMA_MODEL` and
-`GOOGLE_MODEL` remain supported as compatibility fallbacks when `LLM_MODEL` is
-unset.
+The agent model contract is `LLM_PROVIDER` plus the selected provider's model
+variable. It defaults to the local Ollama model `qwen2:7b`, so no paid service
+is required. Set `LLM_PROVIDER=ollama` and `OLLAMA_MODEL` for another local
+model, or use `LLM_PROVIDER=google` with `GOOGLE_API_KEY` and `GOOGLE_MODEL`
+for Gemini. The selected provider variable takes precedence; `LLM_MODEL` is a
+legacy fallback when it is unset.
 
 ```bash
 # Fetch and process jobs

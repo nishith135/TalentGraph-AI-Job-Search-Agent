@@ -267,5 +267,12 @@ def run_eval_harness(app=None):
     return results
 
 
+def main() -> int:
+    """Run the harness as a CLI and fail when any case or check fails."""
+
+    results = run_eval_harness()
+    return 1 if any(result["checks_passed"] < result["total_checks"] for result in results) else 0
+
+
 if __name__ == "__main__":
-    run_eval_harness()
+    sys.exit(main())

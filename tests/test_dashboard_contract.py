@@ -366,6 +366,27 @@ console.log(JSON.stringify({ loading: { status: loading.status, hasLoading: load
     }
 
 
+def test_failed_run_rail_matches_failed_activity_stage_and_step() -> None:
+    result = run_browser(r'''
+const form = selectors['[data-query-form]'];
+const submitEvent = { preventDefault() {}, currentTarget: form };
+await form.listeners.submit(submitEvent);
+await form.listeners.submit(submitEvent);
+console.log(JSON.stringify({
+  step: selectors['[data-workflow-step]'].textContent,
+  currentStage: stages.find((item) => item.classList.contains('is-current')).dataset.stage,
+  failedStage: stages.find((item) => item.classList.contains('is-error')).dataset.stage,
+  activityHasRetrieveError: selectors['[data-activity-list]'].innerHTML.includes('<strong>Retrieve</strong>') && selectors['[data-activity-list]'].innerHTML.includes('activity-stage--error')
+}));
+''')
+    assert result == {
+        "step": "Step 2 of 5",
+        "currentStage": "retrieve",
+        "failedStage": "retrieve",
+        "activityHasRetrieveError": True,
+    }
+
+
 def test_submitted_query_enters_loading_and_resolves_without_losing_query() -> None:
     result = run_node(
         "let state = TalentGraphWorkflow.createWorkflowState(); state = state.transition({type: 'submit', query: 'platform engineer in Hyderabad'}); let ready = state.transition({type: 'success', run: {status: 'ready', matches: [{id: 'job-1'}], error: null}}); let empty = state.transition({type: 'empty', run: {status: 'empty', matches: [], error: null}}); let error = state.transition({type: 'error', error: 'Check the connection and try again.'}); console.log(JSON.stringify({loading: state.status, query: state.query, ready: [ready.status, ready.query], empty: [empty.status, empty.query], error: [error.status, error.query]}));"

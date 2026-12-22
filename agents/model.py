@@ -23,12 +23,12 @@ def get_chat_model(**kwargs: Any) -> BaseChatModel:
         supported = ", ".join(sorted(SUPPORTED_PROVIDERS))
         raise ValueError(f"LLM_PROVIDER must be one of: {supported}")
 
-    model = os.getenv("LLM_MODEL", "").strip()
+    provider_model_name = "OLLAMA_MODEL" if provider == "ollama" else "GOOGLE_MODEL"
+    model = os.getenv(provider_model_name, "").strip()
     if not model:
-        model = os.getenv(
-            "OLLAMA_MODEL" if provider == "ollama" else "GOOGLE_MODEL",
-            DEFAULT_OLLAMA_MODEL if provider == "ollama" else "gemini-2.0-flash",
-        ).strip()
+        model = os.getenv("LLM_MODEL", "").strip()
+    if not model:
+        model = (DEFAULT_OLLAMA_MODEL if provider == "ollama" else "gemini-2.0-flash")
     if not _MODEL_PATTERN.fullmatch(model):
         raise ValueError("LLM_MODEL must be 1-128 safe model-name characters")
 

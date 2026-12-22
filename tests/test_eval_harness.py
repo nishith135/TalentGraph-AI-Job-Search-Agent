@@ -1,5 +1,6 @@
 """Offline behavioral checks for the eval harness."""
 
+from eval import harness
 from eval.harness import run_single_test
 
 
@@ -62,3 +63,13 @@ def test_harness_scores_contracts_without_a_live_model():
     assert result["critique_passed"]
     assert result["tailoring_passed"]
     assert result["checks_passed"] == result["total_checks"]
+
+
+def test_harness_entrypoint_returns_failure_for_failed_results(monkeypatch):
+    monkeypatch.setattr(
+        harness,
+        "run_eval_harness",
+        lambda: [{"checks_passed": 5, "total_checks": 6}],
+    )
+
+    assert harness.main() == 1
