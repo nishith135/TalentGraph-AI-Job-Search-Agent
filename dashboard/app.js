@@ -48,6 +48,7 @@ async function runMatch(event) {
   const form = event.currentTarget;
   const query = $("#query").value.trim();
   if (!query) { setStatus("Write a role brief before running a match.", true); $("#query").focus(); return; }
+  workflow = workflow.transition({ type: "submit", query });
   const button = $("[data-run-button]"); button.disabled = true; button.textContent = "Running match"; setStatus("The graph is reviewing the role brief and resume.");
   const body = new FormData(); body.append("query", query); const file = $("#resume").files[0]; if (file) body.append("resume", file);
   try {
@@ -56,12 +57,17 @@ async function runMatch(event) {
     if (!response.ok) throw new Error(response.status === 401 ? "Authentication is required. Add a local access token in Connection." : "The API could not complete this run.");
     const data = await response.json();
     const run = globalThis.TalentGraphViewModel.normalizeRunResponse(data);
-    workflow = workflow.transition({ type: "resolve", run });
+    workflow = workflow.transition({ type: run.status === "empty" ? "empty" : "success", run });
     if (workflow.status === "error") throw new Error(workflow.error);
     state.matches = run.matches; state.mode = "live"; state.selectedId = state.matches[0]?.id;
     $("[data-table-error]").hidden = true; renderRows(); renderDetail(); renderGaps(); setConnection(true);
     setStatus(workflow.status === "empty" ? "No matched roles found. Try a broader role brief." : `Loaded ${state.matches.length} matched role${state.matches.length === 1 ? "" : "s"}.`);
-  } catch (error) { workflow = workflow.transition({ type: "fail", error: error.message }); $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = workflow.error; setStatus(workflow.error, true); }
+  } catch (error) {
+    workflow = workflow.transition({ type: "error", error: error.message });
+    state.matches = []; state.selectedId = null; state.mode = "preview";
+    $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = workflow.error;
+    setConnection(false); renderRows(); renderDetail(); renderGaps(); setStatus(workflow.error, true);
+  }
   finally { button.disabled = false; button.textContent = "Run match"; }
 }
 

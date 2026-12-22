@@ -20,11 +20,14 @@
         switch (action.type) {
           case "submit":
             return createWorkflowState({ status: "loading", query: action.query || "" });
+          case "success":
+          case "empty":
           case "resolve":
             if (!action.run || !STATES.has(action.run.status) || !["ready", "empty"].includes(action.run.status)) {
               return createWorkflowState({ status: "error", query: state.query, error: "The API returned an invalid match result." });
             }
             return createWorkflowState({ status: action.run.status, query: state.query, run: action.run });
+          case "error":
           case "fail":
             return createWorkflowState({ status: "error", query: state.query, error: action.error || "The job search could not be completed." });
           case "reset":

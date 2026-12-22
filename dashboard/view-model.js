@@ -22,8 +22,8 @@
   function normalizeMatch(match, index) {
     if (!isRecord(match)) throw new Error("Each match must be an object.");
 
-    const matchedSkills = list(match.matched_skills, "matched_skills");
-    const missingSkills = list(match.missing_skills, "missing_skills");
+    const matchedSkills = list(match.skills_matched ?? match.matched_skills, "skills_matched");
+    const missingSkills = list(match.skills_missing ?? match.missing_skills, "skills_missing");
     return {
       id: text(match.job_id || match.id, `result-${index + 1}`),
       title: text(match.title || match.job_title, "Untitled role"),

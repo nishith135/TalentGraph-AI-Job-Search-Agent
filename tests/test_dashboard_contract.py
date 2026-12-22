@@ -38,6 +38,14 @@ def test_normalizes_valid_run_response() -> None:
     assert result["matches"][0]["evidence"] == [["Python", "present"]]
 
 
+def test_normalizes_actual_run_response_skill_fields() -> None:
+    result = run_node(
+        "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({status: 'success', matches: [{job_id: 'job-1', title: 'Backend Engineer', skills_matched: ['Python'], skills_missing: ['Kubernetes']}]})))"
+    )
+    assert result["matches"][0]["evidence"] == [["Python", "present"]]
+    assert result["matches"][0]["gaps"] == [["Kubernetes", "role mention"]]
+
+
 def test_missing_optional_arrays_are_empty() -> None:
     result = run_node(
         "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: [{id: 'job-1', title: 'Role'}]})))"
@@ -66,3 +74,10 @@ def test_workflow_transitions_keep_data_out_of_dom() -> None:
         "let state = TalentGraphWorkflow.createWorkflowState(); state = state.transition({type: 'submit', query: 'backend engineer'}); state = state.transition({type: 'resolve', run: {status: 'ready', matches: [{id: 'job-1'}], error: null}}); console.log(JSON.stringify({status: state.status, query: state.query, matches: state.run.matches.length}));"
     )
     assert result == {"status": "ready", "query": "backend engineer", "matches": 1}
+
+
+def test_workflow_has_explicit_success_empty_and_error_transitions() -> None:
+    result = run_node(
+        "let state = TalentGraphWorkflow.createWorkflowState().transition({type: 'submit', query: 'backend engineer'}); let ready = state.transition({type: 'success', run: {status: 'ready', matches: [], error: null}}); let empty = state.transition({type: 'empty', run: {status: 'empty', matches: [], error: null}}); let error = state.transition({type: 'error', error: 'Request failed'}); console.log(JSON.stringify({loading: state.status, ready: ready.status, empty: empty.status, error: error.status}));"
+    )
+    assert result == {"loading": "loading", "ready": "ready", "empty": "empty", "error": "error"}
