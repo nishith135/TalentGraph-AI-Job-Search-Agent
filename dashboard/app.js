@@ -7,18 +7,50 @@ const PREVIEW = {
 };
 
 let workflow = globalThis.TalentGraphWorkflow.createWorkflowState();
-const state = { matches: PREVIEW.matches, selectedId: "preview-01", mode: "preview", apiBase: sessionStorage.getItem("tg-api-base") || "http://127.0.0.1:8000", token: sessionStorage.getItem("tg-token") || "" };
+const initialUrl = readUrlState();
+const state = { matches: PREVIEW.matches, selectedId: initialUrl.selectedRole || "preview-01", activeView: initialUrl.view, mode: "preview", apiBase: sessionStorage.getItem("tg-api-base") || "http://127.0.0.1:8000", token: sessionStorage.getItem("tg-token") || "" };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 function selectedRole() { return state.matches.find((role) => role.id === state.selectedId) || state.matches[0]; }
 
+function readUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  const view = ["matches", "gaps", "applications"].includes(params.get("view")) ? params.get("view") : "matches";
+  return { selectedRole: params.get("role"), view };
+}
+
+function syncUrlState() {
+  const url = new URL(window.location.href);
+  if (state.selectedId) url.searchParams.set("role", state.selectedId); else url.searchParams.delete("role");
+  url.searchParams.set("view", state.activeView);
+  window.history.replaceState(window.history.state, "", url);
+}
+
+function renderWorkflow() {
+  const currentStage = workflow.status === "loading" ? "retrieve" : workflow.status === "idle" ? "brief" : "match";
+  const stages = ["brief", "retrieve", "match", "tailor", "review"];
+  const currentIndex = stages.indexOf(currentStage);
+  $$('[data-stage]').forEach((item, index) => {
+    item.classList.toggle("is-current", item.dataset.stage === currentStage);
+    item.classList.toggle("is-complete", index < currentIndex);
+  });
+  const step = workflow.status === "loading" ? 2 : workflow.status === "idle" ? 1 : 3;
+  $("[data-workflow-step]").textContent = `Step ${step} of 5`;
+  $("[data-workflow-note]").textContent = workflow.status === "loading" ? "Retrieve is running. Tailor and Review remain unwired in this preview." : workflow.status === "error" ? "The run stopped before matching. Fix the connection or broaden the brief, then retry." : "Preview rows are clearly marked until a live run replaces them. Tailor and Review are not wired yet.";
+}
+
 function renderRows() {
   const rows = $("[data-role-rows]");
   rows.innerHTML = state.matches.map((role) => `<tr class="${role.id === state.selectedId ? "is-selected" : ""}" data-role-id="${escapeHtml(role.id)}" tabindex="0"><td><span class="role-title">${escapeHtml(role.title)}</span><span class="role-company">${escapeHtml(role.company)}</span></td><td>${escapeHtml(role.source)}</td><td><span class="fit-score">${escapeHtml(role.score)}</span><span class="fit-label">${escapeHtml(role.label)}</span></td><td><button class="row-action" type="button" data-select-role="${escapeHtml(role.id)}">Inspect</button></td></tr>`).join("");
   $("[data-result-count]").textContent = state.mode === "preview" ? "Preview rows" : `${state.matches.length} matched roles`;
-  $("[data-table-empty]").hidden = state.matches.length !== 0;
-  $(".table-wrap").hidden = state.matches.length === 0;
+  const isEmpty = workflow.status === "empty" || (workflow.status === "idle" && state.matches.length === 0);
+  const isLoading = workflow.status === "loading";
+  const isError = workflow.status === "error";
+  $("[data-table-loading]").hidden = !isLoading;
+  $("[data-table-empty]").hidden = !isEmpty;
+  $("[data-table-error]").hidden = !isError;
+  $(".table-wrap").hidden = isLoading || isEmpty || isError;
   $$("[data-select-role]").forEach((button) => button.addEventListener("click", () => selectRole(button.dataset.selectRole)));
   $$("[data-role-id]").forEach((row) => row.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectRole(row.dataset.roleId); } }));
 }
@@ -28,7 +60,7 @@ function renderDetail() {
   if (!role) { $("[data-detail-content]").innerHTML = "<p>Choose a role to inspect its evidence.</p>"; return; }
   $("[data-detail-id]").textContent = role.id.startsWith("preview") ? "Preview 01" : role.id.slice(0, 8);
   $("[data-detail-content]").innerHTML = `<h3 id="detail-title">${escapeHtml(role.title)}</h3><p class="detail-company">${escapeHtml(role.company)} — ${escapeHtml(role.source)}</p><hr class="detail-rule"><span class="detail-label">Match summary</span><p class="detail-summary">${escapeHtml(role.summary)}</p><hr class="detail-rule"><span class="detail-label">Evidence register</span><ul class="evidence-list">${role.evidence.map(([name, value]) => `<li><span>${escapeHtml(name)}</span><span class="num">${escapeHtml(value)}</span></li>`).join("")}</ul><div class="detail-actions"><button class="btn btn--primary btn--wide" type="button" data-prepare aria-disabled="true" disabled>Prepare application review</button><button class="btn btn--quiet btn--wide" type="button" data-open-gaps>Open skill gaps</button></div><p class="detail-note" data-detail-note>${state.mode === "preview" ? "Preview data cannot create an application record." : "The API result does not yet include the managed resume reference required to prepare this proposal."}</p>`;
-  $("[data-open-gaps]")?.addEventListener("click", () => activateView("gaps"));
+  $("[data-open-gaps]")?.addEventListener("click", () => activateViewWithUrl("gaps"));
 }
 
 function renderGaps() {
@@ -37,9 +69,10 @@ function renderGaps() {
   $("[data-gap-list]").innerHTML = entries.length ? `<ul class="gap-list">${entries.map(([name, count]) => `<li><span>${escapeHtml(name)}</span><strong>${count} role${count === 1 ? "" : "s"}</strong></li>`).join("")}</ul>` : `<div class="state-message"><h3>No gaps loaded</h3><p>Run a matching query to compare the role register with the resume.</p></div>`;
 }
 
-function selectRole(id) { state.selectedId = id; renderRows(); renderDetail(); }
+function selectRole(id) { state.selectedId = id; renderRows(); renderDetail(); syncUrlState(); }
 function activateView(view) { const target = document.getElementById(view); if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); $$("[data-view]").forEach((tab) => { const active = tab.dataset.view === view; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); }); }
 function setStatus(message, error = false) { const element = $("[data-form-status]"); element.textContent = message; element.classList.toggle("is-error", error); }
+function activateViewWithUrl(view, options = {}) { state.activeView = ["matches", "gaps", "applications"].includes(view) ? view : "matches"; const target = document.getElementById(state.activeView); if (options.scroll !== false && target) target.scrollIntoView({ behavior: "smooth", block: "start" }); $$('[data-view]').forEach((tab) => { const active = tab.dataset.view === state.activeView; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); }); if (options.updateUrl !== false) syncUrlState(); }
 function setConnection(live) { $("[data-connection-state]").classList.toggle("is-live", live); $("[data-connection-label]").textContent = live ? "API connected" : "Preview data"; }
 function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char])); }
 
@@ -47,9 +80,10 @@ async function runMatch(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const query = $("#query").value.trim();
+  if (workflow.status === "loading") return;
   if (!query) { setStatus("Write a role brief before running a match.", true); $("#query").focus(); return; }
   workflow = workflow.transition({ type: "submit", query });
-  const button = $("[data-run-button]"); button.disabled = true; button.textContent = "Running match"; setStatus("The graph is reviewing the role brief and resume.");
+  const button = $("[data-run-button]"); button.disabled = true; button.textContent = "Running match"; $("[data-query-form]").setAttribute("aria-busy", "true"); setStatus("The graph is reviewing the role brief and resume."); renderWorkflow(); renderRows();
   const body = new FormData(); body.append("query", query); const file = $("#resume").files[0]; if (file) body.append("resume", file);
   try {
     const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
@@ -68,7 +102,7 @@ async function runMatch(event) {
     $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = workflow.error;
     setConnection(false); renderRows(); renderDetail(); renderGaps(); setStatus(workflow.error, true);
   }
-  finally { button.disabled = false; button.textContent = "Run match"; }
+  finally { button.disabled = false; button.textContent = "Run match"; $("[data-query-form]").removeAttribute("aria-busy"); renderWorkflow(); }
 }
 
 function initSettings() {
@@ -77,6 +111,9 @@ function initSettings() {
 }
 
 $("[data-query-form]").addEventListener("submit", runMatch); initSettings(); renderRows(); renderDetail(); renderGaps();
-$$('[data-view]').forEach((tab) => tab.addEventListener("click", () => activateView(tab.dataset.view)));
+$$('[data-view]').forEach((tab) => tab.addEventListener("click", () => activateViewWithUrl(tab.dataset.view)));
 $("[data-focus-query]").addEventListener("click", () => { $("#query").focus(); window.scrollTo({ top: 0, behavior: "smooth" }); });
 $("[data-retry]").addEventListener("click", () => $("[data-query-form]").requestSubmit());
+window.addEventListener("popstate", () => { const urlState = readUrlState(); state.selectedId = urlState.selectedRole || state.matches[0]?.id || null; renderRows(); renderDetail(); activateViewWithUrl(urlState.view, { scroll: false, updateUrl: false }); });
+activateViewWithUrl(state.activeView, { scroll: false, updateUrl: false });
+renderWorkflow();

@@ -81,3 +81,16 @@ def test_workflow_has_explicit_success_empty_and_error_transitions() -> None:
         "let state = TalentGraphWorkflow.createWorkflowState().transition({type: 'submit', query: 'backend engineer'}); let ready = state.transition({type: 'success', run: {status: 'ready', matches: [], error: null}}); let empty = state.transition({type: 'empty', run: {status: 'empty', matches: [], error: null}}); let error = state.transition({type: 'error', error: 'Request failed'}); console.log(JSON.stringify({loading: state.status, ready: ready.status, empty: empty.status, error: error.status}));"
     )
     assert result == {"loading": "loading", "ready": "ready", "empty": "empty", "error": "error"}
+
+
+def test_submitted_query_enters_loading_and_resolves_without_losing_query() -> None:
+    result = run_node(
+        "let state = TalentGraphWorkflow.createWorkflowState(); state = state.transition({type: 'submit', query: 'platform engineer in Hyderabad'}); let ready = state.transition({type: 'success', run: {status: 'ready', matches: [{id: 'job-1'}], error: null}}); let empty = state.transition({type: 'empty', run: {status: 'empty', matches: [], error: null}}); let error = state.transition({type: 'error', error: 'Check the connection and try again.'}); console.log(JSON.stringify({loading: state.status, query: state.query, ready: [ready.status, ready.query], empty: [empty.status, empty.query], error: [error.status, error.query]}));"
+    )
+    assert result == {
+        "loading": "loading",
+        "query": "platform engineer in Hyderabad",
+        "ready": ["ready", "platform engineer in Hyderabad"],
+        "empty": ["empty", "platform engineer in Hyderabad"],
+        "error": ["error", "platform engineer in Hyderabad"],
+    }

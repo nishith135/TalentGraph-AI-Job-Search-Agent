@@ -62,6 +62,26 @@
         </div>
       </section>
 
+      <section class="workflow-rail" aria-labelledby="workflow-title">
+        <div class="container">
+          <div class="workflow-rail__head">
+            <div>
+              <p class="crumb">Search workflow</p>
+              <h2 id="workflow-title">From brief to review</h2>
+            </div>
+            <p class="workflow-step" data-workflow-step>Step 1 of 5</p>
+          </div>
+          <ol class="workflow-stages" aria-label="TalentGraph search workflow">
+            <li class="workflow-stage is-current" data-stage="brief"><span class="workflow-stage__index">01</span><span><strong>Brief</strong><small>Describe the role</small></span></li>
+            <li class="workflow-stage" data-stage="retrieve"><span class="workflow-stage__index">02</span><span><strong>Retrieve</strong><small>Search the role set</small></span></li>
+            <li class="workflow-stage" data-stage="match"><span class="workflow-stage__index">03</span><span><strong>Match</strong><small>Compare evidence</small></span></li>
+            <li class="workflow-stage is-locked" data-stage="tailor"><span class="workflow-stage__index">04</span><span><strong>Tailor</strong><small>Later · not wired</small></span></li>
+            <li class="workflow-stage is-locked" data-stage="review"><span class="workflow-stage__index">05</span><span><strong>Review</strong><small>Later · not wired</small></span></li>
+          </ol>
+          <p class="workflow-note" data-workflow-note>Preview rows are clearly marked until a live run replaces them.</p>
+        </div>
+      </section>
+
       <section class="ledger-section" id="matches" aria-labelledby="matches-title">
         <div class="container">
           <div class="section-heading section-heading--row">
@@ -89,9 +109,14 @@
                   <tbody data-role-rows></tbody>
                 </table>
               </div>
+              <div class="state-message state-message--loading" data-table-loading hidden role="status">
+                <span class="loading-mark" aria-hidden="true"></span>
+                <h3>Searching the role set</h3>
+                <p>We’re reviewing the role brief and selected resume. Keep this page open.</p>
+              </div>
               <div class="state-message" data-table-empty hidden>
-                <h3>No roles loaded</h3>
-                <p>Run a matching query to build your fit ledger.</p>
+                <h3>No roles matched this brief</h3>
+                <p>Try a broader title, add a nearby location, or remove one required skill and run the brief again.</p>
                 <button class="btn btn--quiet" type="button" data-focus-query>Focus the role brief</button>
               </div>
               <div class="state-message state-message--error" data-table-error hidden>
