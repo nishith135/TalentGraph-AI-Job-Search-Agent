@@ -84,6 +84,7 @@ async function runMatch(event) {
   if (!query) { setStatus("Write a role brief before running a match.", true); $("#query").focus(); return; }
   workflow = workflow.transition({ type: "submit", query });
   const button = $("[data-run-button]"); button.disabled = true; button.textContent = "Running match"; $("[data-query-form]").setAttribute("aria-busy", "true"); setStatus("The graph is reviewing the role brief and resume."); renderWorkflow(); renderRows();
+  $("#query").disabled = true; $("#resume").disabled = true;
   const body = new FormData(); body.append("query", query); const file = $("#resume").files[0]; if (file) body.append("resume", file);
   try {
     const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
@@ -93,16 +94,16 @@ async function runMatch(event) {
     const run = globalThis.TalentGraphViewModel.normalizeRunResponse(data);
     workflow = workflow.transition({ type: run.status === "empty" ? "empty" : "success", run });
     if (workflow.status === "error") throw new Error(workflow.error);
-    state.matches = run.matches; state.mode = "live"; state.selectedId = state.matches[0]?.id;
+    state.matches = run.matches; state.mode = "live"; state.selectedId = state.matches[0]?.id || null; syncUrlState();
     $("[data-table-error]").hidden = true; renderRows(); renderDetail(); renderGaps(); setConnection(true);
     setStatus(workflow.status === "empty" ? "No matched roles found. Try a broader role brief." : `Loaded ${state.matches.length} matched role${state.matches.length === 1 ? "" : "s"}.`);
   } catch (error) {
     workflow = workflow.transition({ type: "error", error: error.message });
-    state.matches = []; state.selectedId = null; state.mode = "preview";
+    state.matches = []; state.selectedId = null; state.mode = "preview"; syncUrlState();
     $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = workflow.error;
     setConnection(false); renderRows(); renderDetail(); renderGaps(); setStatus(workflow.error, true);
   }
-  finally { button.disabled = false; button.textContent = "Run match"; $("[data-query-form]").removeAttribute("aria-busy"); renderWorkflow(); }
+  finally { button.disabled = false; button.textContent = "Run match"; $("#query").disabled = false; $("#resume").disabled = false; $("[data-query-form]").removeAttribute("aria-busy"); renderWorkflow(); }
 }
 
 function initSettings() {
@@ -111,9 +112,9 @@ function initSettings() {
 }
 
 $("[data-query-form]").addEventListener("submit", runMatch); initSettings(); renderRows(); renderDetail(); renderGaps();
-$$('[data-view]').forEach((tab) => tab.addEventListener("click", () => activateViewWithUrl(tab.dataset.view)));
+$$('[data-view]').forEach((tab) => tab.addEventListener("click", (event) => { event.preventDefault(); activateViewWithUrl(tab.dataset.view); }));
 $("[data-focus-query]").addEventListener("click", () => { $("#query").focus(); window.scrollTo({ top: 0, behavior: "smooth" }); });
-$("[data-retry]").addEventListener("click", () => $("[data-query-form]").requestSubmit());
+$("[data-retry]").addEventListener("click", () => { $("#query").value = workflow.query; $("[data-query-form]").requestSubmit(); });
 window.addEventListener("popstate", () => { const urlState = readUrlState(); state.selectedId = urlState.selectedRole || state.matches[0]?.id || null; renderRows(); renderDetail(); activateViewWithUrl(urlState.view, { scroll: false, updateUrl: false }); });
 activateViewWithUrl(state.activeView, { scroll: false, updateUrl: false });
 renderWorkflow();
