@@ -20,11 +20,21 @@ function readUrlState() {
   return { selectedRole: params.get("role"), view };
 }
 
-function syncUrlState() {
+function historyState(scrollY = window.scrollY) {
+  return { dashboard: { role: state.selectedId || null, view: state.activeView, scrollY: Number(scrollY) || 0 } };
+}
+
+function syncUrlState({ mode = "replace", scrollY = window.scrollY } = {}) {
   const url = new URL(window.location.href);
   if (state.selectedId) url.searchParams.set("role", state.selectedId); else url.searchParams.delete("role");
   url.searchParams.set("view", state.activeView);
-  window.history.replaceState(window.history.state, "", url);
+  const method = mode === "push" ? "pushState" : "replaceState";
+  window.history[method](historyState(scrollY), "", url);
+}
+
+function captureHistoryScroll() {
+  const current = window.history.state;
+  window.history.replaceState({ ...(current || {}), dashboard: { ...(current?.dashboard || {}), scrollY: Number(window.scrollY) || 0 } }, "", window.location.href);
 }
 
 function renderWorkflow() {
@@ -69,10 +79,32 @@ function renderGaps() {
   $("[data-gap-list]").innerHTML = entries.length ? `<ul class="gap-list">${entries.map(([name, count]) => `<li><span>${escapeHtml(name)}</span><strong>${count} role${count === 1 ? "" : "s"}</strong></li>`).join("")}</ul>` : `<div class="state-message"><h3>No gaps loaded</h3><p>Run a matching query to compare the role register with the resume.</p></div>`;
 }
 
-function selectRole(id) { state.selectedId = id; renderRows(); renderDetail(); syncUrlState(); }
+function selectRole(id) {
+  if (id === state.selectedId) return;
+  captureHistoryScroll();
+  state.selectedId = id;
+  renderRows(); renderDetail();
+  syncUrlState({ mode: "push" });
+}
 function activateView(view) { const target = document.getElementById(view); if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); $$('.view-switch [data-view]').forEach((tab) => { const active = tab.dataset.view === view; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); }); }
 function setStatus(message, error = false) { const element = $("[data-form-status]"); element.textContent = message; element.classList.toggle("is-error", error); }
-function activateViewWithUrl(view, options = {}) { state.activeView = ["matches", "gaps", "applications"].includes(view) ? view : "matches"; const target = document.getElementById(state.activeView); if (options.scroll !== false && target) target.scrollIntoView({ behavior: "smooth", block: "start" }); $$('.view-switch [data-view]').forEach((tab) => { const active = tab.dataset.view === state.activeView; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); }); $$('.primary-nav [data-view]').forEach((link) => { const active = link.dataset.view === state.activeView; link.classList.toggle("is-current", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }); if (options.updateUrl !== false) syncUrlState(); }
+function activateViewWithUrl(view, options = {}) {
+  const nextView = ["matches", "gaps", "applications"].includes(view) ? view : "matches";
+  const changed = nextView !== state.activeView;
+  if (options.updateUrl !== false && changed) captureHistoryScroll();
+  state.activeView = nextView;
+  const target = document.getElementById(state.activeView);
+  if (options.scroll !== false && target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  $$('.view-switch [data-view]').forEach((tab) => { const active = tab.dataset.view === state.activeView; tab.classList.toggle("is-active", active); tab.setAttribute("aria-selected", String(active)); });
+  $$('.primary-nav [data-view]').forEach((link) => { const active = link.dataset.view === state.activeView; link.classList.toggle("is-current", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); });
+  if (options.updateUrl !== false) syncUrlState({ mode: options.push && changed ? "push" : "replace" });
+}
+
+function restoreScroll(scrollY) {
+  if (!Number.isFinite(Number(scrollY))) return;
+  const restore = () => window.scrollTo({ top: Number(scrollY), behavior: "auto" });
+  if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(restore); else restore();
+}
 function setConnection(live) { $("[data-connection-state]").classList.toggle("is-live", live); $("[data-connection-label]").textContent = live ? "API connected" : "Preview data"; }
 function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char])); }
 
@@ -107,9 +139,10 @@ function initSettings() {
 }
 
 $("[data-query-form]").addEventListener("submit", runMatch); initSettings(); renderRows(); renderDetail(); renderGaps();
-$$('[data-view]').forEach((tab) => tab.addEventListener("click", (event) => { event.preventDefault(); activateViewWithUrl(tab.dataset.view); }));
+$$('[data-view]').forEach((tab) => tab.addEventListener("click", (event) => { event.preventDefault(); activateViewWithUrl(tab.dataset.view, { push: true }); }));
 $("[data-focus-query]").addEventListener("click", () => { $("#query").focus(); window.scrollTo({ top: 0, behavior: "smooth" }); });
 $("[data-retry]").addEventListener("click", () => { $("#query").value = workflow.query; $("[data-query-form]").requestSubmit(); });
-window.addEventListener("popstate", () => { const urlState = readUrlState(); state.selectedId = urlState.selectedRole || state.matches[0]?.id || null; renderRows(); renderDetail(); activateViewWithUrl(urlState.view, { scroll: false, updateUrl: false }); });
+window.addEventListener("popstate", (event = {}) => { const urlState = readUrlState(); state.selectedId = urlState.selectedRole || state.matches[0]?.id || null; renderRows(); renderDetail(); activateViewWithUrl(urlState.view, { scroll: false, updateUrl: false }); restoreScroll(event.state?.dashboard?.scrollY); });
+syncUrlState();
 activateViewWithUrl(state.activeView, { scroll: false, updateUrl: false });
 renderWorkflow();

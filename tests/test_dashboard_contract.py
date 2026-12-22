@@ -96,11 +96,18 @@ globalThis.document = {
   getElementById(id) { return panels.get(id) || null; }
 };
 const location = { href: 'http://localhost/dashboard/?role=preview-02&view=gaps', get search() { return new URL(this.href).search; } };
+let replaceStateCount = 0;
+let pushStateCount = 0;
 globalThis.window = {
   location,
-  history: { state: null, replaceState(_state, _title, url) { location.href = String(url); } },
+  history: {
+    state: null,
+    replaceState(state, _title, url) { replaceStateCount += 1; this.state = state; location.href = String(url); },
+    pushState(state, _title, url) { pushStateCount += 1; this.state = state; location.href = String(url); }
+  },
   addEventListener(type, handler) { listeners[type] = handler; },
-  scrollTo() {}
+  scrollY: 0,
+  scrollTo({ top }) { this.scrollY = top; }
 };
 let responseIndex = 0;
 const responses = [
@@ -278,7 +285,7 @@ views[2].listeners.click({ preventDefault() {} });
 const applicationsUrl = new URL(window.location.href).search;
 primaryNav[2].listeners.click({ preventDefault() {} });
 const navAfterAnchor = { matchesCurrent: primaryNav[0].classList.contains('is-current'), gapsCurrent: primaryNav[1].classList.contains('is-current'), applicationsCurrent: primaryNav[2].classList.contains('is-current'), ariaCurrent: primaryNav.map((link) => link.attributes['aria-current'] || null) };
-console.log(JSON.stringify({ loading, duplicateSubmitCount, successUrl, errorState, emptyState, emptyUrl, applicationsUrl, popstate, navAfterPopstate, navAfterAnchor }));
+console.log(JSON.stringify({ loading, duplicateSubmitCount, successUrl, errorState, emptyState, emptyUrl, applicationsUrl, popstate, navAfterPopstate, navAfterAnchor, pushStateCount, replaceStateCount }));
 ''')
     assert result["loading"] == {"queryDisabled": True, "resumeDisabled": True, "buttonDisabled": True, "loadingVisible": True}
     assert result["duplicateSubmitCount"] == 1
@@ -290,3 +297,33 @@ console.log(JSON.stringify({ loading, duplicateSubmitCount, successUrl, errorSta
     assert result["popstate"] == {"url": "?role=preview-03&view=gaps", "detailHasAppliedRole": True}
     assert result["navAfterPopstate"] == {"current": "gaps", "ariaCurrent": "gaps"}
     assert result["navAfterAnchor"] == {"matchesCurrent": False, "gapsCurrent": False, "applicationsCurrent": True, "ariaCurrent": [None, None, "page"]}
+    assert result["pushStateCount"] == 1
+
+
+def test_dashboard_user_navigation_pushes_history_and_restores_role_view_and_scroll() -> None:
+    result = run_browser(r'''
+window.scrollY = 240;
+selectRole('preview-01');
+const roleEntry = window.history.state.dashboard;
+window.scrollY = 480;
+views[2].listeners.click({ preventDefault() {} });
+const viewEntry = window.history.state.dashboard;
+window.location.href = 'http://localhost/dashboard/?role=preview-03&view=applications';
+listeners.popstate({ state: { dashboard: { role: 'preview-03', view: 'applications', scrollY: 123 } } });
+console.log(JSON.stringify({
+  pushes: pushStateCount,
+  roleEntry,
+  viewEntry,
+  restoredRole: selectors['[data-detail-content]'].innerHTML.includes('Applied AI Engineer'),
+  restoredView: primaryNav.find((link) => link.classList.contains('is-current')).dataset.view,
+  restoredScroll: window.scrollY
+}));
+''')
+    assert result == {
+        "pushes": 2,
+        "roleEntry": {"role": "preview-01", "view": "gaps", "scrollY": 240},
+        "viewEntry": {"role": "preview-01", "view": "applications", "scrollY": 480},
+        "restoredRole": True,
+        "restoredView": "applications",
+        "restoredScroll": 123,
+    }
