@@ -90,7 +90,8 @@ h1, h2, h3 { text-transform: none; }
 .role-table tbody tr { cursor: pointer; }
 .role-table tbody tr:hover { background: var(--color-paper); }
 .role-table tbody tr.is-selected { background: var(--color-selection); box-shadow: inset var(--rule-heavy) 0 0 var(--color-accent); }
-.role-title { display: block; color: var(--color-ink); font-weight: 600; }
+.role-title { display: flex; align-items: flex-start; gap: var(--space-xs); color: var(--color-ink); font-weight: 600; }
+.role-selection-check { flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; display: inline-grid; place-items: center; border: 2px solid var(--color-accent); border-radius: 50%; color: var(--color-accent); font-size: .9rem; font-weight: 700; line-height: 1; }
 .role-company { display: block; margin-top: var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); }
 .fit-score { color: var(--color-accent); font-weight: 700; white-space: nowrap; }
 .fit-label { display: block; margin-top: var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); }

@@ -52,7 +52,7 @@ function renderWorkflow() {
 
 function renderRows() {
   const rows = $("[data-role-rows]");
-  rows.innerHTML = state.matches.map((role) => `<tr class="${role.id === state.selectedId ? "is-selected" : ""}" data-role-id="${escapeHtml(role.id)}" tabindex="0" aria-selected="${role.id === state.selectedId}"><td><span class="role-title">${escapeHtml(role.title)}</span><span class="role-company">${escapeHtml(role.company)}</span></td><td>${escapeHtml(role.source)}</td><td><span class="fit-score">${escapeHtml(role.score)}</span><span class="fit-label">${escapeHtml(role.label)}</span></td><td><button class="row-action" type="button" data-select-role="${escapeHtml(role.id)}">Inspect</button></td></tr>`).join("");
+  rows.innerHTML = state.matches.map((role) => `<tr class="${role.id === state.selectedId ? "is-selected" : ""}" data-role-id="${escapeHtml(role.id)}" tabindex="0" aria-selected="${role.id === state.selectedId}"><td><span class="role-title">${role.id === state.selectedId ? '<span class="role-selection-check" aria-hidden="true">✓</span>' : ""}${escapeHtml(role.title)}</span><span class="role-company">${escapeHtml(role.company)}</span></td><td>${escapeHtml(role.source)}</td><td><span class="fit-score">${escapeHtml(role.score)}</span><span class="fit-label">${escapeHtml(role.label)}</span></td><td><button class="row-action" type="button" data-select-role="${escapeHtml(role.id)}">Inspect</button></td></tr>`).join("");
   $("[data-result-count]").textContent = state.mode === "preview" ? "Preview rows" : `${state.matches.length} matched roles`;
   const isEmpty = workflow.status === "empty" || (workflow.status === "idle" && state.matches.length === 0);
   const isLoading = workflow.status === "loading";
