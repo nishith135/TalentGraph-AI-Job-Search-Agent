@@ -10,7 +10,7 @@ Direction: Taste dashboard direction, with Impeccable UX/accessibility criteria 
 - `pytest -q tests/test_dashboard_contract.py` — 21 passed.
 - `node --check` — passed individually for `dashboard/app.js`, `dashboard/api-client.js`, `dashboard/view-model.js`, and `dashboard/workflow-state.js`.
 - `git diff --check` — passed.
-- Hallmark `sloplint.mjs dashboard --genre modern-minimal --scope app --tier floor --render` — 0 FAIL, 0 REFLEX, 0 WARN across 4 files; render tier unavailable because `puppeteer-core` is not installed.
+- Hallmark static audit — `node C:\Users\nishi\.codex\skills\hallmark\scripts\sloplint.mjs dashboard --genre modern-minimal --scope app --tier floor --render` reported `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 4 file(s).` The render tier was not run because no `puppeteer-core` was found locally, globally, or via `HALLMARK_PUPPETEER`.
 - Local HTTP smoke — `GET http://127.0.0.1:8766/dashboard/` returned HTTP 200 and included `styles.css`, `api-client.js`, and `view-model.js`.
 
 ## Findings and fixes
@@ -42,4 +42,4 @@ The repository's contract tests cover loading/duplicate-submit guards, empty res
 
 ## Corrective worker verification
 
-- Full pytest, JS syntax, diff check, HTTP smoke, and Hallmark static audit all completed successfully as recorded above.
+- Full pytest, JS syntax, diff check, HTTP smoke, and the Hallmark static audit all completed successfully as recorded above; the Hallmark render tier remained unavailable as documented.
