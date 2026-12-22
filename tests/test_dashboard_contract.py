@@ -1,0 +1,68 @@
+"""Contract tests for the dashboard's DOM-free browser data modules."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_node(expression: str) -> Any:
+    script = """
+const fs = require('fs');
+const vm = require('vm');
+globalThis.sessionStorage = { getItem: () => null };
+vm.runInThisContext(fs.readFileSync('dashboard/view-model.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('dashboard/workflow-state.js', 'utf8'));
+""" + expression
+    result = subprocess.run(
+        ["node", "-e", script],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(result.stdout)
+
+
+def test_normalizes_valid_run_response() -> None:
+    result = run_node(
+        "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: [{job_id: 'job-1', title: 'Backend Engineer', matched_skills: ['Python'], missing_skills: ['Kubernetes']}]})))"
+    )
+    assert result["status"] == "ready"
+    assert result["matches"][0]["id"] == "job-1"
+    assert result["matches"][0]["evidence"] == [["Python", "present"]]
+
+
+def test_missing_optional_arrays_are_empty() -> None:
+    result = run_node(
+        "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: [{id: 'job-1', title: 'Role'}]})))"
+    )
+    assert result["status"] == "ready"
+    assert result["matches"][0]["evidence"] == []
+    assert result["matches"][0]["gaps"] == []
+
+
+def test_zero_matches_is_an_empty_run() -> None:
+    result = run_node("console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: []})))")
+    assert result == {"status": "empty", "matches": [], "error": None}
+
+
+def test_malformed_match_is_a_safe_error_state() -> None:
+    result = run_node(
+        "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: [{id: 'job-1', matched_skills: 'Python'}]})))"
+    )
+    assert result["status"] == "error"
+    assert result["matches"] == []
+    assert result["error"] == "The API returned an invalid match result. Try the run again."
+
+
+def test_workflow_transitions_keep_data_out_of_dom() -> None:
+    result = run_node(
+        "let state = TalentGraphWorkflow.createWorkflowState(); state = state.transition({type: 'submit', query: 'backend engineer'}); state = state.transition({type: 'resolve', run: {status: 'ready', matches: [{id: 'job-1'}], error: null}}); console.log(JSON.stringify({status: state.status, query: state.query, matches: state.run.matches.length}));"
+    )
+    assert result == {"status": "ready", "query": "backend engineer", "matches": 1}

@@ -6,6 +6,7 @@ const PREVIEW = {
   ]
 };
 
+let workflow = globalThis.TalentGraphWorkflow.createWorkflowState();
 const state = { matches: PREVIEW.matches, selectedId: "preview-01", mode: "preview", apiBase: sessionStorage.getItem("tg-api-base") || "http://127.0.0.1:8000", token: sessionStorage.getItem("tg-token") || "" };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -54,9 +55,13 @@ async function runMatch(event) {
     const response = await fetch(`${state.apiBase.replace(/\/$/, "")}/run`, { method: "POST", headers, body });
     if (!response.ok) throw new Error(response.status === 401 ? "Authentication is required. Add a local access token in Connection." : "The API could not complete this run.");
     const data = await response.json();
-    state.matches = (data.matches || []).map((match, index) => ({ id: String(match.job_id || match.id || `result-${index + 1}`), title: match.title || match.job_title || "Untitled role", company: match.company || match.employer || "Unspecified company", source: match.source || match.provider || "API result", score: match.match_score == null ? "—" : String(match.match_score), label: "API result", summary: match.summary || match.reason || "Matched by the TalentGraph pipeline.", evidence: (match.matched_skills || []).map((skill) => [skill, "present"]), gaps: (match.missing_skills || []).map((skill) => [skill, "role mention"]) }));
-    state.mode = "live"; state.selectedId = state.matches[0]?.id; renderRows(); renderDetail(); renderGaps(); setConnection(true); setStatus(`Loaded ${state.matches.length} matched role${state.matches.length === 1 ? "" : "s"}.`);
-  } catch (error) { $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = error.message; setStatus(error.message, true); }
+    const run = globalThis.TalentGraphViewModel.normalizeRunResponse(data);
+    workflow = workflow.transition({ type: "resolve", run });
+    if (workflow.status === "error") throw new Error(workflow.error);
+    state.matches = run.matches; state.mode = "live"; state.selectedId = state.matches[0]?.id;
+    $("[data-table-error]").hidden = true; renderRows(); renderDetail(); renderGaps(); setConnection(true);
+    setStatus(workflow.status === "empty" ? "No matched roles found. Try a broader role brief." : `Loaded ${state.matches.length} matched role${state.matches.length === 1 ? "" : "s"}.`);
+  } catch (error) { workflow = workflow.transition({ type: "fail", error: error.message }); $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = workflow.error; setStatus(workflow.error, true); }
   finally { button.disabled = false; button.textContent = "Run match"; }
 }
 
