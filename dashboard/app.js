@@ -85,20 +85,15 @@ async function runMatch(event) {
   workflow = workflow.transition({ type: "submit", query });
   const button = $("[data-run-button]"); button.disabled = true; button.textContent = "Running match"; $("[data-query-form]").setAttribute("aria-busy", "true"); setStatus("The graph is reviewing the role brief and resume."); renderWorkflow(); renderRows();
   $("#query").disabled = true; $("#resume").disabled = true;
-  const body = new FormData(); body.append("query", query); const file = $("#resume").files[0]; if (file) body.append("resume", file);
   try {
-    const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
-    const response = await fetch(`${state.apiBase.replace(/\/$/, "")}/run`, { method: "POST", headers, body });
-    if (!response.ok) throw new Error(response.status === 401 ? "Authentication is required. Add a local access token in Connection." : "The API could not complete this run.");
-    const data = await response.json();
-    const run = globalThis.TalentGraphViewModel.normalizeRunResponse(data);
+    const run = await globalThis.TalentGraphApi.runSearch({ apiBase: state.apiBase, token: state.token, query, resume: $("#resume").files[0] });
     workflow = workflow.transition({ type: run.status === "empty" ? "empty" : "success", run });
     if (workflow.status === "error") throw new Error(workflow.error);
     state.matches = run.matches; state.mode = "live"; state.selectedId = state.matches[0]?.id || null; syncUrlState();
     $("[data-table-error]").hidden = true; renderRows(); renderDetail(); renderGaps(); setConnection(true);
     setStatus(workflow.status === "empty" ? "No matched roles found. Try a broader role brief." : `Loaded ${state.matches.length} matched role${state.matches.length === 1 ? "" : "s"}.`);
   } catch (error) {
-    workflow = workflow.transition({ type: "error", error: error.message });
+    workflow = workflow.transition({ type: "error", error: error.message || "The job search could not be completed. Try again." });
     state.matches = []; state.selectedId = null; state.mode = "preview"; syncUrlState();
     $("[data-table-error]").hidden = false; $("[data-table-error-message]").textContent = workflow.error;
     setConnection(false); renderRows(); renderDetail(); renderGaps(); setStatus(workflow.error, true);

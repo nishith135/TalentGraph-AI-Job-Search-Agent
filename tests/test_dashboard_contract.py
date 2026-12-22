@@ -18,7 +18,30 @@ const vm = require('vm');
 globalThis.sessionStorage = { getItem: () => null };
 vm.runInThisContext(fs.readFileSync('dashboard/view-model.js', 'utf8'));
 vm.runInThisContext(fs.readFileSync('dashboard/workflow-state.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('dashboard/api-client.js', 'utf8'));
 """ + expression
+    result = subprocess.run(
+        ["node", "-e", script],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(result.stdout)
+
+
+def run_node_async(expression: str) -> Any:
+    script = """
+const fs = require('fs');
+const vm = require('vm');
+globalThis.sessionStorage = { getItem: () => null };
+vm.runInThisContext(fs.readFileSync('dashboard/view-model.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('dashboard/workflow-state.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('dashboard/api-client.js', 'utf8'));
+(async () => {
+""" + expression + """
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+"""
     result = subprocess.run(
         ["node", "-e", script],
         cwd=ROOT,
@@ -90,6 +113,7 @@ let lastBody = null;
 globalThis.fetch = async (_url, options) => { fetchCount += 1; lastBody = options.body; return responses[responseIndex++]; };
 vm.runInThisContext(fs.readFileSync('dashboard/view-model.js', 'utf8'));
 vm.runInThisContext(fs.readFileSync('dashboard/workflow-state.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('dashboard/api-client.js', 'utf8'));
 vm.runInThisContext(fs.readFileSync('dashboard/app.js', 'utf8'));
 ''' + "\n(async () => {\n" + expression + "\n})().catch((error) => { console.error(error); process.exitCode = 1; });"
     result = subprocess.run(
@@ -141,6 +165,57 @@ def test_malformed_match_is_a_safe_error_state() -> None:
     assert result["status"] == "error"
     assert result["matches"] == []
     assert result["error"] == "The API returned an invalid match result. Try the run again."
+
+
+def test_api_client_sends_bearer_token_and_multipart_resume() -> None:
+    result = run_node_async(
+        """
+globalThis.FormData = class { constructor() { this.values = {}; } append(name, value) { this.values[name] = value; } };
+let request;
+globalThis.fetch = async (_url, options) => { request = options; return { ok: true, json: async () => ({ matches: [{ id: 'live-1', title: 'Live role' }] }) }; };
+const resume = { name: 'resume.pdf' };
+const run = await TalentGraphApi.runSearch({ apiBase: 'http://localhost:8000/', token: 'secret-token', query: 'backend engineer', resume });
+console.log(JSON.stringify({ status: run.status, auth: request.headers.Authorization, query: request.body.values.query, resume: request.body.values.resume.name }));
+"""
+    )
+    assert result == {"status": "ready", "auth": "Bearer secret-token", "query": "backend engineer", "resume": "resume.pdf"}
+
+
+def test_api_client_maps_http_network_and_abort_errors_to_safe_messages() -> None:
+    result = run_node_async(
+        """
+const messages = {};
+for (const [label, failure] of Object.entries({
+  unauthorized: { ok: false, status: 401 },
+  invalid: { ok: false, status: 422 },
+  server: { ok: false, status: 500 },
+  network: new TypeError('socket details must stay private'),
+  timeout: Object.assign(new Error('abort details must stay private'), { name: 'AbortError' })
+})) {
+  globalThis.fetch = async () => { if (failure instanceof Error) throw failure; return failure; };
+  try { await TalentGraphApi.runSearch({ apiBase: 'http://localhost:8000', query: 'backend engineer' }); }
+  catch (error) { messages[label] = { name: error.name, code: error.code, message: error.message }; }
+}
+console.log(JSON.stringify(messages));
+"""
+    )
+    assert result == {
+        "unauthorized": {"name": "DashboardError", "code": "http_401", "message": "Authentication is required. Add a local access token in Connection."},
+        "invalid": {"name": "DashboardError", "code": "http_422", "message": "The role brief or resume could not be validated. Check the inputs and try again."},
+        "server": {"name": "DashboardError", "code": "http_500", "message": "The job search could not be completed. Try again."},
+        "network": {"name": "DashboardError", "code": "network", "message": "Could not reach the TalentGraph API. Check the connection and try again."},
+        "timeout": {"name": "DashboardError", "code": "timeout", "message": "The run took too long. Try again with a narrower role brief."},
+    }
+
+
+def test_api_client_preserves_empty_run_contract() -> None:
+    result = run_node_async(
+        """
+globalThis.fetch = async () => ({ ok: true, json: async () => ({ matches: [] }) });
+console.log(JSON.stringify(await TalentGraphApi.runSearch({ apiBase: 'http://localhost:8000', query: 'niche role' })));
+"""
+    )
+    assert result == {"status": "empty", "matches": [], "error": None}
 
 
 def test_workflow_transitions_keep_data_out_of_dom() -> None:
