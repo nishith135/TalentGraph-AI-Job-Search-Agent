@@ -43,6 +43,7 @@ function element(name, value = '') {
     addEventListener(type, handler) { this.listeners[type] = handler; },
     setAttribute(name, value) { this.attributes[name] = String(value); },
     removeAttribute(name) { delete this.attributes[name]; },
+    getAttribute(name) { return this.attributes[name] || null; },
     scrollIntoView() {}, focus() {}, querySelector() { return null; },
     requestSubmit() { this.lastSubmitPromise = this.listeners.submit({ preventDefault() {}, currentTarget: this }); return this.lastSubmitPromise; }
   };
@@ -61,13 +62,14 @@ const selectors = {
   '#api-base': element('api-base'), '#api-token': element('api-token'), '[data-focus-query]': element('focus-query'), '[data-retry]': element('retry')
 };
 const views = ['matches', 'gaps', 'applications'].map((view) => { const item = element('view-' + view); item.dataset.view = view; return item; });
+const primaryNav = ['matches', 'gaps', 'applications'].map((view) => { const item = element('nav-' + view); item.dataset.view = view; return item; });
 const stages = ['brief', 'retrieve', 'match', 'tailor', 'review'].map((stage) => { const item = element('stage-' + stage); item.dataset.stage = stage; return item; });
 const panels = new Map(['matches', 'gaps', 'applications'].map((id) => [id, { scrollIntoView() {} }]));
 globalThis.sessionStorage = { getItem: () => null, setItem() {} };
 globalThis.FormData = class { constructor() { this.values = {}; } append(name, value) { this.values[name] = value; } };
 globalThis.document = {
   querySelector(selector) { return selectors[selector] || null; },
-  querySelectorAll(selector) { if (selector === '[data-view]') return views; if (selector === '[data-stage]') return stages; return []; },
+  querySelectorAll(selector) { if (selector === '[data-view]') return [...primaryNav, ...views]; if (selector === '.view-switch [data-view]') return views; if (selector === '.primary-nav [data-view]') return primaryNav; if (selector === '[data-stage]') return stages; return []; },
   getElementById(id) { return panels.get(id) || null; }
 };
 const location = { href: 'http://localhost/dashboard/?role=preview-02&view=gaps', get search() { return new URL(this.href).search; } };
@@ -181,6 +183,7 @@ const submitEvent = { preventDefault() {}, currentTarget: form };
 window.location.href = 'http://localhost/dashboard/?role=preview-03&view=gaps';
 listeners.popstate();
 const popstate = { url: new URL(window.location.href).search, detailHasAppliedRole: selectors['[data-detail-content]'].innerHTML.includes('Applied AI Engineer') };
+const navAfterPopstate = { current: primaryNav.find((link) => link.classList.contains('is-current')).dataset.view, ariaCurrent: primaryNav.find((link) => link.getAttribute('aria-current') === 'page').dataset.view };
 const firstRun = form.listeners.submit(submitEvent);
 const loading = { queryDisabled: selectors['#query'].disabled, resumeDisabled: selectors['#resume'].disabled, buttonDisabled: selectors['[data-run-button]'].disabled, loadingVisible: !selectors['[data-table-loading]'].hidden };
 form.listeners.submit(submitEvent);
@@ -198,7 +201,9 @@ const emptyState = { visible: !selectors['[data-table-empty]'].hidden, errorHidd
 const emptyUrl = new URL(window.location.href).search;
 views[2].listeners.click({ preventDefault() {} });
 const applicationsUrl = new URL(window.location.href).search;
-console.log(JSON.stringify({ loading, duplicateSubmitCount, successUrl, errorState, emptyState, emptyUrl, applicationsUrl, popstate }));
+primaryNav[2].listeners.click({ preventDefault() {} });
+const navAfterAnchor = { matchesCurrent: primaryNav[0].classList.contains('is-current'), gapsCurrent: primaryNav[1].classList.contains('is-current'), applicationsCurrent: primaryNav[2].classList.contains('is-current'), ariaCurrent: primaryNav.map((link) => link.attributes['aria-current'] || null) };
+console.log(JSON.stringify({ loading, duplicateSubmitCount, successUrl, errorState, emptyState, emptyUrl, applicationsUrl, popstate, navAfterPopstate, navAfterAnchor }));
 ''')
     assert result["loading"] == {"queryDisabled": True, "resumeDisabled": True, "buttonDisabled": True, "loadingVisible": True}
     assert result["duplicateSubmitCount"] == 1
@@ -208,3 +213,5 @@ console.log(JSON.stringify({ loading, duplicateSubmitCount, successUrl, errorSta
     assert "role=" not in result["emptyUrl"]
     assert "view=applications" in result["applicationsUrl"]
     assert result["popstate"] == {"url": "?role=preview-03&view=gaps", "detailHasAppliedRole": True}
+    assert result["navAfterPopstate"] == {"current": "gaps", "ariaCurrent": "gaps"}
+    assert result["navAfterAnchor"] == {"matchesCurrent": False, "gapsCurrent": False, "applicationsCurrent": True, "ariaCurrent": [None, None, "page"]}
