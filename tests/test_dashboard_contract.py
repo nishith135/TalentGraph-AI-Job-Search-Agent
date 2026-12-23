@@ -82,8 +82,9 @@ const selectors = {
   '[data-connection-state]': element('connection-state'), '[data-connection-label]': element('connection-label'),
   '[data-workflow-step]': element('workflow-step'), '[data-workflow-note]': element('workflow-note'), '[data-open-settings]': element('open-settings'),
   '[data-agent-activity]': element('agent-activity'), '[data-activity-status]': element('activity-status'), '[data-activity-list]': element('activity-list'),
+  '[data-application-panel]': element('application-panel'), '[data-application-state]': element('application-state'), '[data-settings-status]': element('settings-status'),
   '[data-settings-dialog]': Object.assign(element('settings-dialog'), { showModal() {}, close() {} }), '[data-save-settings]': element('save-settings'),
-  '#api-base': element('api-base'), '#api-token': element('api-token'), '[data-focus-query]': element('focus-query'), '[data-retry]': element('retry')
+  '#api-base': element('api-base'), '#api-token': element('api-token'), '#managed-resume-ref': element('managed-resume-ref'), '#managed-resume-sha256': element('managed-resume-sha256'), '[data-focus-query]': element('focus-query'), '[data-retry]': element('retry')
 };
 const views = ['matches', 'gaps', 'applications'].map((view) => { const item = element('view-' + view); item.dataset.view = view; return item; });
 const primaryNav = ['matches', 'gaps', 'applications'].map((view) => { const item = element('nav-' + view); item.dataset.view = view; return item; });
@@ -112,7 +113,7 @@ globalThis.window = {
 };
 let responseIndex = 0;
 const responses = [
-  { ok: true, json: async () => ({ matches: [{ id: 'live-1', title: 'Live role', company: 'Live co', matched_skills: [], missing_skills: [] }, { id: 'live-2', title: 'Second role', company: 'Second co', matched_skills: [], missing_skills: [] }], tailored_resumes: [{ job_title: ' live role ', company: 'live co', tailored_summary: '<script>draft</script>', tailored_bullets: ['Built APIs'], skill_gaps: ['Kubernetes'] }] }) },
+  { ok: true, json: async () => ({ matches: [{ id: 'live-1', title: 'Live role', company: 'Live co', source: 'Job board', apply_email: 'jobs@live.example', matched_skills: [], missing_skills: [] }, { id: 'live-2', title: 'Second role', company: 'Second co', source: 'Job board', apply_email: 'jobs@second.example', matched_skills: [], missing_skills: [] }], tailored_resumes: [{ job_title: ' live role ', company: 'live co', tailored_summary: '<script>draft</script>', tailored_bullets: ['Built APIs'], skill_gaps: ['Kubernetes'] }] }) },
   { ok: false, status: 500 },
   { ok: true, json: async () => ({ matches: [] }) }
 ];

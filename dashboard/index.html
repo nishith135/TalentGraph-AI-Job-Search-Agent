@@ -158,12 +158,12 @@
         <div class="container secondary-grid">
           <div>
             <h2 id="applications-title">Application register</h2>
-            <p class="section-copy">Prepared applications remain reviewable. Sending requires an approved proposal and a real API response.</p>
+            <p class="section-copy">Prepared applications remain reviewable. Approval is required before a dry-run message can be rendered; nothing is sent.</p>
           </div>
-          <div class="panel application-panel">
-            <div class="register-row"><span>Current workspace</span><strong data-application-state>Nothing prepared</strong></div>
+          <div class="panel application-panel" data-application-panel>
+            <div class="application-empty"><div class="register-row"><span>Current workspace</span><strong data-application-state>Nothing prepared</strong></div>
             <div class="register-row"><span>Delivery mode</span><strong>Dry run by default</strong></div>
-            <p class="panel-note">Choose a role, then connect a live result to prepare its review record.</p>
+            <p class="panel-note">Prepare a proposal from a selected live role with a matching tailored draft and managed resume settings. The API response is the source of truth.</p></div>
           </div>
         </div>
       </section>
@@ -175,6 +175,8 @@
         <p class="dialog-copy">Credentials stay in this browser session and are never committed to the project. Same-origin and local APIs are allowed; remote APIs require a trusted deployment allowlist.</p>
         <div class="field"><label for="api-base">API base URL</label><input id="api-base" name="api-base" type="url" value="http://127.0.0.1:8000" inputmode="url" /></div>
         <div class="field"><label for="api-token">Local access token <span>(optional for preview)</span></label><input id="api-token" name="api-token" type="password" autocomplete="off" /></div>
+        <div class="field"><label for="managed-resume-ref">Managed resume reference</label><input id="managed-resume-ref" name="managed-resume-ref" type="text" autocomplete="off" aria-describedby="managed-resume-help" placeholder="managed://resume-reference" /><p id="managed-resume-help" class="field-help">Session only. Prepare stays disabled until this reference and its SHA-256 are both present.</p></div>
+        <div class="field"><label for="managed-resume-sha256">Managed resume SHA-256</label><input id="managed-resume-sha256" name="managed-resume-sha256" type="text" inputmode="text" maxlength="64" autocomplete="off" aria-describedby="managed-resume-sha256-help" placeholder="64 hexadecimal characters" /><p id="managed-resume-sha256-help" class="field-help">Session only. This fingerprint lets the API verify the exact managed resume without storing resume content here.</p></div>
         <div class="dialog-actions"><button class="btn btn--quiet" type="submit" value="cancel">Cancel</button><button class="btn btn--primary" type="button" data-save-settings>Save connection</button></div>
         <p class="form-status" data-settings-status aria-live="polite"></p>
       </form>

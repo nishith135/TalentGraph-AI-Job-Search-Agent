@@ -36,18 +36,20 @@
 
     const id = requiredText(match.job_id ?? match.id, "job_id");
     const title = requiredText(match.title ?? match.job_title, "title");
+    const company = text(match.company || match.employer, "Unspecified company");
     const matchedSkills = list(match.skills_matched ?? match.matched_skills, "skills_matched");
     const missingSkills = list(match.skills_missing ?? match.missing_skills, "skills_missing");
     return {
       id,
       title,
-      company: text(match.company || match.employer, "Unspecified company"),
+      company,
       source: text(match.source || match.provider, "API result"),
       score: match.match_score === undefined || match.match_score === null ? "—" : String(match.match_score),
       label: "API result",
       summary: text(match.summary || match.reason, "Matched by the TalentGraph pipeline."),
       evidence: matchedSkills.map((skill) => [skill, "present"]),
-      gaps: missingSkills.map((skill) => [skill, "role mention"])
+      gaps: missingSkills.map((skill) => [skill, "role mention"]),
+      job: { ...match, id: match.id ?? id, job_id: match.job_id ?? id, title, company }
     };
   }
 
