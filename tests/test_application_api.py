@@ -88,6 +88,9 @@ def test_real_delivery_and_client_status_override_are_rejected(client: TestClien
     )
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "real_delivery_disabled"
+    current = client.get(f"/applications/{prepared['proposal_id']}")
+    assert current.status_code == 200
+    assert current.json()["status"] == "ready_for_review"
 
 
 def test_unknown_proposal_returns_safe_error(client: TestClient) -> None:
@@ -131,6 +134,13 @@ def test_run_returns_stable_identity_for_real_per_job_and_tailored_shapes(
     class FakeGraph:
         def invoke(self, _state: dict[str, object]) -> dict[str, object]:
             return {
+                "retrieved_jobs": [{
+                    "id": 42,
+                    "source": "adzuna",
+                    "redirect_url": "https://jobs.example/42",
+                    "description": "Apply by email to jobs@acme.example.",
+                    "apply_email": "jobs@acme.example",
+                }],
                 "gap_analysis": {
                     "per_job": [{
                         "job_id": "42",
@@ -159,7 +169,45 @@ def test_run_returns_stable_identity_for_real_per_job_and_tailored_shapes(
     assert response.status_code == 200
     body = response.json()
     assert body["matches"][0]["job_id"] == "42"
+    assert body["matches"][0]["source"] == "adzuna"
+    assert body["matches"][0]["redirect_url"] == "https://jobs.example/42"
+    assert body["matches"][0]["description"] == "Apply by email to jobs@acme.example."
+    assert body["matches"][0]["apply_email"] == "jobs@acme.example"
     assert body["tailored_resumes"][0]["job_id"] == "42"
+
+
+def test_run_omits_absent_application_fields(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeGraph:
+        def invoke(self, _state: dict[str, object]) -> dict[str, object]:
+            return {
+                "retrieved_jobs": [{"id": 42, "source": "adzuna"}],
+                "gap_analysis": {"per_job": [{"job_id": "42", "title": "Backend Engineer", "company": "Acme"}]},
+            }
+
+    monkeypatch.setattr(api_module, "graph_app", FakeGraph())
+    match = client.post("/run", data={"query": "backend engineer"}).json()["matches"][0]
+    assert match["source"] == "adzuna"
+    assert "redirect_url" not in match
+    assert "description" not in match
+    assert "apply_email" not in match
+    assert "application_email" not in match
+
+
+def test_prepare_rejects_missing_recipient(client: TestClient) -> None:
+    payload = _payload()
+    payload["job"] = {key: value for key, value in payload["job"].items() if key != "apply_email"}
+    response = client.post("/applications/prepare", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "missing_recipient"
+
+
+@pytest.mark.parametrize("field", ["job_id", "job_title", "company"])
+def test_prepare_rejects_mismatched_tailored_resume(client: TestClient, field: str) -> None:
+    payload = _payload()
+    payload["tailored_resume"][field] = "another-job"
+    response = client.post("/applications/prepare", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "resume_mismatch"
 
 
 def test_missing_authentication_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -199,6 +247,8 @@ def test_cross_user_access_is_not_disclosed(client: TestClient, monkeypatch: pyt
     assert response.status_code == 404
     assert response.json()["detail"]["code"] == "not_found"
     assert client.post(f"/applications/{proposal_id}/approve").status_code == 404
+    assert client.post(f"/applications/{proposal_id}/cancel").status_code == 404
+    assert client.post(f"/applications/{proposal_id}/send", json={}).status_code == 404
 
 
 def test_idempotent_prepare_returns_same_owned_proposal(client: TestClient) -> None:
@@ -206,6 +256,8 @@ def test_idempotent_prepare_returns_same_owned_proposal(client: TestClient) -> N
     second = client.post("/applications/prepare", json=_payload())
     assert first.status_code == second.status_code == 201
     assert first.json()["proposal_id"] == second.json()["proposal_id"]
+    assert first.json()["idempotency_key"] == second.json()["idempotency_key"]
+    assert second.json()["status"] == "ready_for_review"
 
 
 def test_idempotency_is_scoped_to_owner(client: TestClient) -> None:

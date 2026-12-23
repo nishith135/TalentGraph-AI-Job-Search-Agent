@@ -1,6 +1,7 @@
 import os
 import tempfile
-from typing import Optional
+from collections.abc import Mapping
+from typing import Any, Optional
 from fastapi import Depends, FastAPI, UploadFile, File, Form, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -95,6 +96,60 @@ _APPLICATION_ERROR_MESSAGES: dict[str, str] = {
     "managed_resume_required": "A managed resume reference is required.",
     "invalid_user": "Authentication is required.",
 }
+
+_APPLICATION_JOB_URL_FIELDS = ("url", "job_url", "redirect_url")
+_APPLICATION_JOB_CONTACT_FIELDS = ("apply_email", "application_email")
+
+
+def _text_if_present(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip()
+    return candidate or None
+
+
+def _job_identity(job: Mapping[str, Any]) -> str | None:
+    value = job.get("id") or job.get("job_id")
+    return _text_if_present(str(value)) if value not in (None, "") else None
+
+
+def _application_matches(
+    matches: object,
+    retrieved_jobs: object,
+) -> list[dict[str, Any]]:
+    """Attach only verified application fields from the retrieved job snapshot."""
+    jobs_by_id: dict[str, Mapping[str, Any]] = {}
+    if isinstance(retrieved_jobs, list):
+        for job in retrieved_jobs:
+            if isinstance(job, Mapping):
+                job_id = _job_identity(job)
+                if job_id is not None:
+                    jobs_by_id[job_id] = job
+
+    if not isinstance(matches, list):
+        return []
+
+    enriched: list[dict[str, Any]] = []
+    for match in matches:
+        if not isinstance(match, Mapping):
+            continue
+        row = dict(match)
+        raw_match_id = row.get("job_id") or row.get("id")
+        match_id = _text_if_present(str(raw_match_id)) if raw_match_id not in (None, "") else None
+        if match_id is not None:
+            row["job_id"] = match_id
+        job = jobs_by_id.get(match_id or "")
+        if job is not None:
+            for field in ("source", "description", *_APPLICATION_JOB_CONTACT_FIELDS):
+                value = _text_if_present(job.get(field))
+                if value is not None:
+                    row[field] = value
+            for field in _APPLICATION_JOB_URL_FIELDS:
+                value = _text_if_present(job.get(field))
+                if value is not None:
+                    row[field] = value
+        enriched.append(row)
+    return enriched
 
 
 def _raise_application_http_error(error: ApplicationError) -> None:
@@ -259,7 +314,10 @@ async def run(
             "status": "success",
             "filters": result.get("filters"),
             "original_filters": result.get("original_filters"),
-            "matches": gap_analysis.get("per_job", []),
+            "matches": _application_matches(
+                gap_analysis.get("per_job", []),
+                result.get("retrieved_jobs"),
+            ),
             "skill_gaps": gap_analysis.get("missing_skills_summary", {}),
             "tailored_resumes": result.get("tailored_resumes") or [],
             "retry_count": result.get("retry_count", 0),

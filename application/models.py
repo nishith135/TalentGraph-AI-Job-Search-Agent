@@ -57,16 +57,17 @@ class Recipient(_StrictModel):
 class TailoredResumeInput(_StrictModel):
     """The structured result produced for one job by the tailoring agent."""
 
+    job_id: str | None = Field(default=None, min_length=1, max_length=300)
     job_title: str = Field(min_length=1, max_length=300)
     company: str = Field(min_length=1, max_length=300)
     tailored_summary: str = Field(min_length=1, max_length=6000)
     tailored_bullets: list[str] = Field(min_length=1, max_length=30)
     skill_gaps: list[str] = Field(default_factory=list, max_length=100)
 
-    @field_validator("job_title", "company", "tailored_summary")
+    @field_validator("job_id", "job_title", "company", "tailored_summary")
     @classmethod
-    def normalize_text(cls, value: str) -> str:
-        return value.strip()
+    def normalize_text(cls, value: str | None) -> str | None:
+        return value.strip() if value is not None else None
 
     @field_validator("tailored_bullets", "skill_gaps")
     @classmethod

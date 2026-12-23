@@ -101,7 +101,11 @@ def prepare_proposal(
     company = str(_job_value(job, "company", "employer") or tailored.company).strip()
     if not job_id or not source or not title or not company:
         raise ApplicationError("incomplete_job", "The matched job is missing required fields.")
-    if title != tailored.job_title or company != tailored.company:
+    if (
+        (tailored.job_id is not None and tailored.job_id != job_id)
+        or title != tailored.job_title
+        or company != tailored.company
+    ):
         raise ApplicationError("resume_mismatch", "The tailored resume does not match the matched job.")
 
     subject = f"Application for {title} - {company}"
