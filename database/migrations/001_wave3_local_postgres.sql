@@ -35,15 +35,20 @@ create table if not exists public.job_postings (
 create index if not exists job_postings_embedding_idx
     on public.job_postings using hnsw (embedding vector_cosine_ops);
 
-create or replace function public.match_jobs(query_embedding vector(384), match_count integer)
+-- PostgreSQL cannot change a function's OUT-column return type in place. Drop
+-- this compatibility function before recreating it when an older local schema
+-- predates redirect_url in the result.
+drop function if exists public.match_jobs(vector, integer);
+
+create function public.match_jobs(query_embedding vector(384), match_count integer)
 returns table (
     id bigint, external_id text, source text, title text, company text,
-    location_display text, description text, extracted_seniority text,
+    location_display text, description text, redirect_url text, extracted_seniority text,
     extracted_skills jsonb, distance double precision
 )
 language sql stable as $$
     select j.id, j.external_id, j.source, j.title, j.company,
-           j.location_display, j.description, j.extracted_seniority,
+           j.location_display, j.description, j.redirect_url, j.extracted_seniority,
            j.extracted_skills, (j.embedding <=> query_embedding)::double precision
     from public.job_postings j
     where j.embedding is not null

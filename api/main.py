@@ -1,5 +1,3 @@
-import os
-import tempfile
 from collections.abc import Mapping
 from typing import Any, Optional
 from fastapi import Depends, FastAPI, UploadFile, File, Form, HTTPException, Request, status
@@ -20,6 +18,7 @@ from application.errors import ApplicationError
 from application.auth import AuthenticatedUser, get_current_user
 from application.sending import ApplicationService
 from application.repository import PostgresApplicationRepository
+from api.resumes import MAX_RESUME_BYTES, ResumeUploadError, store_resume
 
 app = FastAPI(
     title="TalentGraph API",
@@ -256,20 +255,20 @@ async def run(
     resume: Optional[UploadFile] = File(None, description="Candidate resume PDF file"),
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    del user
-    temp_resume_path = None
+    if resume is None or not resume.filename:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "resume_required", "message": "Upload a PDF resume before running a match."},
+        )
     try:
-        if resume and resume.filename:
-            # Save uploaded resume PDF to a temporary file for parsing
-            suffix = os.path.splitext(resume.filename)[1] or ".pdf"
-            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
-                content = await resume.read()
-                temp_file.write(content)
-                temp_resume_path = temp_file.name
-            resume_path = temp_resume_path
-        else:
-            # Fallback to default candidate resume in repo
-            resume_path = "data/NISHITH_KASHIMALLA_CV.pdf"
+        content = await resume.read(MAX_RESUME_BYTES + 1)
+        stored_resume = store_resume(
+            user.user_id,
+            resume.filename,
+            resume.content_type,
+            content,
+        )
+        resume_path = str(stored_resume.path)
 
         # Trace via Langfuse if available
         tracer = get_tracer()
@@ -323,18 +322,18 @@ async def run(
             "retry_count": result.get("retry_count", 0),
             "critique_passed": result.get("critique_passed", False),
             "critique_feedback": result.get("critique_feedback", ""),
-            "final_output": result.get("final_output", "")
+            "final_output": result.get("final_output", ""),
+            "resume_ref": stored_resume.reference,
+            "resume_sha256": stored_resume.sha256,
         }
+    except ResumeUploadError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "invalid_resume", "message": str(error)},
+        ) from None
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"code": "run_failed", "message": "The job search could not be completed."},
         ) from None
-    finally:
-        # Clean up temporary file
-        if temp_resume_path and os.path.exists(temp_resume_path):
-            try:
-                os.remove(temp_resume_path)
-            except OSError:
-                pass
 

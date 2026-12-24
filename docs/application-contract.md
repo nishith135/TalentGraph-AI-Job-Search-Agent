@@ -1,10 +1,11 @@
 # TalentGraph Application Contract
 
-This contract defines the first application workflow. Wave 2.1 will implement it; this document does not authorize sending email or changing the Supabase schema.
+This contract defines the first application workflow. The implemented local
+workflow does not authorize sending email or changing the Supabase schema.
 
 ## Scope
 
-The first workflow supports reviewable email-application proposals for matched jobs. It does not include browser automation, automatic sending, application tracking persistence, or multi-user authentication.
+The first workflow supports reviewable email-application proposals for matched jobs. It does not include browser automation or automatic sending. Local PostgreSQL persistence and multi-user ownership are implemented; external delivery and broad application tracking remain deferred.
 
 The default behavior is always dry-run and proposal creation. Sending is a separate, explicitly approved action.
 
@@ -51,7 +52,7 @@ ApplicationProposal
     name: optional string
   subject: non-empty string
   body: non-empty string
-  resume_path: validated local or managed-file reference
+  resume_path: validated managed-file reference (`managed://<user-id>/<sha256>.pdf`)
   tailored_resume: structured tailored-resume result
   status: lifecycle status
   created_at: timestamp
@@ -89,22 +90,19 @@ Wave 2.1 may expose these endpoints:
 
 Every response must use a validated response model and return safe error messages without provider internals or secrets.
 
-## Persistence gate
+## Persistence boundary
 
-Wave 2.1 must not add or modify Supabase tables, RPCs, or policies. Before persistence is implemented, the project owner must approve:
+The local deployment persists application proposals in PostgreSQL with owner
+scoping, idempotency, lifecycle checks, and retention hooks. The API still keeps
+proposal creation separate from sending; the dashboard only opens a local email
+draft after the user approves it. No external mail provider or browser automation
+is configured by default.
 
-1. The application-record schema.
-2. User/application ownership rules.
-3. Retention and deletion behavior for resumes and message bodies.
-4. Migration and rollback steps.
-
-Until that approval, implementations should use an explicit in-memory or dry-run boundary and must not imply durable tracking.
-
-## Definition of done for Wave 2.1
+## Current definition of done
 
 - Proposal generation works from an existing matched job and tailored resume.
 - Dry-run output is deterministic and tested offline.
 - Approval is required before sending.
 - Duplicate sends are rejected.
 - Invalid recipients and missing tailored data are rejected.
-- No schema changes are made without a separate approval.
+- Local resume upload is bounded, user-scoped, and content-addressed.

@@ -141,6 +141,9 @@ h1, h2, h3 { text-transform: none; }
 .tailored-list li + li { margin-top: var(--space-xs); }
 .tailored-list--gaps { color: var(--color-muted); }
 .tailored-review--error { border-top-color: var(--color-error); }
+.contact-review { margin-top: var(--space-lg); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+.contact-review h4 { margin-bottom: var(--space-xs); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; overflow-wrap: anywhere; }
+.contact-review--empty { border-top-color: var(--color-error); }
 .evidence-list, .gap-list { margin: 0; padding: 0; list-style: none; }
 .evidence-list li, .gap-list li { padding-block: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule-2); display: flex; justify-content: space-between; gap: var(--space-sm); color: var(--color-ink-2); font-size: var(--text-sm); }
 .evidence-list li:last-child, .gap-list li:last-child { border-bottom: 0; }

@@ -7,7 +7,7 @@ Primary user: the author, job hunting for Python / backend / data / AI roles, ma
 
 ## Current state (done, do not rebuild; current status below)
 
-The implementation now includes the tailoring node, daily ingestion workflow, 13-case/55-check eval coverage, and the FastAPI wrapper. The historical baseline bullets below are retained for context; the roadmap and contract decisions above govern new work.
+The implementation now includes the tailoring node, daily ingestion workflow, local PostgreSQL/pgvector, multi-user JWT ownership, bounded resume storage, reviewable application preparation, and the static dashboard. The historical baseline bullets below are retained for context; the roadmap and contract decisions above govern new work.
 - **Current graph status:** The implemented graph is Intake → Retrieval → Analysis → Critique → Tailoring → Response; the older agent sequence in the historical bullet below is superseded.
 - **Ingestion:** Adzuna API, normalize, dedupe, Pydantic validation, local PostgreSQL with pgvector. Entry: `python -m pipeline`.
 - **Extraction:** zero-shot seniority (bart-large-mnli), regex skill matching over a taxonomy in `extraction/skill_list.py`.
@@ -18,23 +18,25 @@ The implementation now includes the tailoring node, daily ingestion workflow, 13
 - **CI:** `.github/workflows/eval.yml` runs the eval harness on every push to main. Currently green.
 - **Fresh job data:** `.github/workflows/ingest.yml` runs `python -m pipeline` on a daily schedule.
 - **Resume tailoring:** `agents/tailoring_agent.py` produces per-job summaries and bullets for the top matches, with sanitization that prevents absent skills from being added.
-- **API:** `api/main.py` exposes `GET /health` and `POST /run` for graph execution, including multipart resume upload support.
+- **API:** `api/main.py` exposes `GET /health` and `POST /run` for graph execution. A live run requires a bounded PDF upload and returns a user-scoped managed resume reference and hash.
+- **Application flow:** matched jobs can produce owner-scoped reviewable proposals; the dashboard exposes the tailored result, posting link, extracted recipient when confidently present, and an explicit local email-draft handoff.
+- **Dashboard:** the static dashboard covers settings, search, skill gaps, tailored output, review, and manual email handoff without claiming that an external message was sent.
 
 ## Current roadmap
 
-The original implementation plan below is complete through the tailoring, scheduled-ingestion, eval, README, and FastAPI milestones. The remaining product work is:
+The original implementation plan below is complete through the tailoring, scheduled-ingestion, eval, FastAPI, local database, application-review, and dashboard milestones. The remaining product work is:
 
-1. **Application Agent:** Begin with an explicit, user-approved email-based application flow. Add dry-run/approval behavior before any send action; defer Playwright browser automation until the email path is reliable.
-2. **Application tracking:** Persist submission channel, status, timestamps, match score, tailoring output, errors, and eventual outcome.
-3. **Dashboard:** Build search, skill-gap, tailored-resume review, approval, and application-history views against the existing FastAPI contract.
-4. **Multi-source ingestion:** Add RemoteOK and Jooble after the Adzuna normalization boundaries are stable.
-5. **Production hardening:** Add authentication/ownership checks, upload/request limits, structured API errors, and operational monitoring before broad exposure.
+1. **Formatted resume export:** turn the structured per-role summary and bullets into a downloadable DOCX/PDF while preserving the anti-hallucination contract.
+2. **Recruiter discovery:** add an explicitly sourced, privacy-safe enrichment service if recruiter contacts are needed beyond emails exposed by a job posting.
+3. **Operational deployment:** add HTTPS, a production secret manager, rate limiting, backups, monitoring, and a supported hosting target before public exposure.
+4. **Optional automation:** only after user research and explicit consent, add a paid mail provider or browser automation. This is intentionally outside the free local default.
+5. **Multi-source ingestion and richer tracking:** add after Adzuna stability and the local workflow have real usage data.
 
 ## Open contract decisions before application work
 - **Resolved for Wave 2.0:** the first application flow is email-only, reviewable, and dry-run by default. Browser handoff and Playwright automation are deferred.
 - **Resolved for Wave 2.0:** proposal creation and sending are separate actions; sending requires explicit approval for the exact proposal and idempotency protection.
 - **Resolved for Wave 3.0:** local PostgreSQL is the development database, with `app_users`, owner-scoped application persistence, local JWT authentication, idempotency, retention, and migration gates documented in [`docs/local-postgres.md`](docs/local-postgres.md). Supabase remains a legacy compatibility path only.
-- The dashboard framework, authentication provider, and deployment target remain unspecified.
+- The static dashboard, local JWT boundary, and local PostgreSQL deployment are the supported free path. A public deployment target and external email provider remain unspecified.
 
 See [`docs/application-contract.md`](docs/application-contract.md) for the frozen Wave 2.0 contract and [`docs/local-postgres.md`](docs/local-postgres.md) for the active local database setup. Wave 3.1 now uses the PostgreSQL-native durable boundary.
 
@@ -51,7 +53,7 @@ See [`docs/application-contract.md`](docs/application-contract.md) for the froze
 - Do not change pinned dependency versions in `requirements.txt`. There is a known LangChain / LangGraph / Langfuse version conflict. The tracer code uses the older Langfuse API (`tracer.span`); do not upgrade Langfuse.
 - Intake Agent uses local Ollama (qwen2:7b). The Gemini free tier is rate-limited (20 requests/day), so do not route agents through it.
 - `requirements.txt` must stay Linux-compatible (no `pywin32`, `pywinpty`, etc.) and UTF-8 without BOM.
-- Never commit `.env` or the resume PDF.
+- Never commit `.env`, uploaded resume content, or generated personal application data.
 - No new features, refactors, or frameworks beyond the list above.
 
 ## Known limitations (do not "fix" unless asked)
@@ -67,8 +69,9 @@ See [`docs/application-contract.md`](docs/application-contract.md) for the froze
 3. After each task: run the eval harness, show the output, then stop for review.
 4. Keep changes minimal. If something isn't required by the task, skip it.
 
-## Definition of done
+## Definition of done for the free local release
 - Tailoring agent produces a per-job tailored resume with no invented skills.
 - Eval harness fully passing locally and in CI.
 - Scheduled ingestion workflow running.
 - README matches reality.
+- A user can upload a resume, search matching jobs, review a per-job tailored result, and open a manually reviewed email draft without TalentGraph claiming to have sent it.

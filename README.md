@@ -1,5 +1,5 @@
 # TalentGraph 🎯
-### The job application agent that finds roles, tailors your resume, and applies — so you don't have to
+### Find roles, tailor your resume, and prepare applications locally
 
 ---
 
@@ -7,7 +7,10 @@ Job hunting is broken. You spend more time reformatting your resume for each rol
 
 TalentGraph is built to fix that.
 
-The end goal: you describe what kind of role you want. TalentGraph finds the best matching live job postings, tailors your resume specifically for each one, and submits the applications — automatically. No manual reformatting. No copy-pasting. No spending three hours applying to ten jobs.
+The free local release: describe the role you want, upload your resume once,
+review matching live job postings, and get a per-role tailored summary/bullet
+draft plus a reviewable recruiter-email handoff. TalentGraph never claims to
+have sent an application, and it does not require a paid model or mail provider.
 
 ---
 
@@ -39,9 +42,13 @@ No generic resume blasted at 50 companies. A tailored application for each role,
 
 ## Where it stands today
 
-The intelligence layer is built. The application layer is in active development.
+The local product path is built. It uses local PostgreSQL with pgvector, local
+JWT authentication, and a static dashboard. Ollama is the default model provider;
+the agent contract also supports other configured providers.
 
-**What's working right now:** You query the system in plain English. It finds semantically relevant jobs, compares them against your resume, and produces a gap report showing exactly which skills appear most frequently in those roles that you don't have yet.
+**What's working right now:** A user uploads a bounded PDF resume, queries in
+plain English, gets semantically relevant jobs and skill gaps, reviews tailored
+output per role, and can approve a proposal before opening a local email draft.
 
 ```
 $ python -m agents.cli "find me junior Python developer roles in Bangalore with Django"
@@ -58,7 +65,10 @@ SKILL GAP SUMMARY
 RECOMMENDATION: Focus on django, postgresql
 ```
 
-**What's being built next:** The intelligence layer now includes per-job resume tailoring. The next product milestone is the Application Agent, starting with an explicit, reviewable email-application flow; application tracking and a dashboard follow after that workflow is reliable.
+**Intentionally not in the free release:** automatic email delivery, browser form
+submission, recruiter discovery outside contact information exposed by a posting,
+and a formatted DOCX/PDF resume export. These need additional provider cost,
+consent, or product work.
 
 ---
 
@@ -66,7 +76,7 @@ RECOMMENDATION: Focus on django, postgresql
 
 ### Layer 1 — Data pipeline
 
-Runs on demand and on the scheduled daily GitHub Actions workflow. It fetches live job postings from real APIs, normalizes them into a clean schema, extracts skills and seniority using ML models, embeds each posting as a semantic vector, and stores everything in Supabase Postgres with pgvector.
+Runs on demand and on the scheduled daily GitHub Actions workflow. It fetches live job postings from real APIs, normalizes them into a clean schema, extracts skills and seniority using ML models, embeds each posting as a semantic vector, and stores everything in local PostgreSQL with pgvector.
 
 ```
 Job APIs (Adzuna + more coming)
@@ -106,14 +116,13 @@ Store in pgvector
         Strict anti-hallucination: reframes existing resume content only
                     ↓
         [ Response Agent ]
-        Gap report with frequency ranking, bar charts, and tailored resumes
-
-        ↓ ↓ ↓ COMING NEXT ↓ ↓ ↓
-
-        [ Application Agent ]
-        Submits via email / Playwright browser automation
-        [ Report Agent ]
-        Summary of submissions and outcomes
+        Gap report with frequency ranking and tailored output
+                    ↓
+        [ Reviewable application proposal ]
+        Owner-scoped draft with recipient and original posting link
+                    ↓
+        [ Manual email handoff ]
+        Opens the user's local mail app only after approval
 ```
 
 The critique loop is what makes the current system a proper multi-agent setup — not just a chain of functions. It self-corrects before showing results. The same principle applies to the application layer: no application gets submitted without passing a quality gate first.
@@ -128,13 +137,13 @@ LangGraph                — multi-agent state machine orchestration
 pgvector                 — vector similarity search inside Postgres
 sentence-transformers    — semantic embeddings (all-MiniLM-L6-v2)
 facebook/bart-large-mnli — zero-shot seniority classification
-Supabase                 — Postgres + vector store hosting
+PostgreSQL + pgvector    — local database and vector store
 Pydantic                 — schema validation on every agent output
 pdfplumber               — resume PDF text extraction
 Ollama (qwen2:7b)        — local LLM for query parsing and tailoring
 FastAPI & Uvicorn        — backend API server with CORS for UI integration
 Adzuna API               — live job postings (more sources coming)
-Playwright               — browser automation for form-based applications (coming)
+Playwright               — deferred browser automation (not enabled)
 ```
 
 ---
@@ -147,13 +156,39 @@ cd talentgraph
 pip install -r requirements.txt
 ```
 
-`.env` file:
+`.env` file (local development):
 ```
 ADZUNA_APP_ID=your_id
-ADZUNA_API_KEY=your_key
-SUPABASE_URL=your_url
-SUPABASE_KEY=your_key
+ADZUNA_APP_KEY=your_key
+DATABASE_URL=postgresql://talentgraph:talentgraph_dev@localhost:55432/talentgraph
+POSTGRES_PORT=55432
+POSTGRES_PASSWORD=talentgraph_dev
+JWT_SECRET=replace-with-a-random-secret-at-least-32-characters
+TALENTGRAPH_RESUME_DIR=data/resumes
+LLM_PROVIDER=ollama
+OLLAMA_MODEL=qwen2:7b
 ```
+
+Start PostgreSQL and apply the schema:
+
+```powershell
+docker compose up -d postgres
+Get-Content database/migrations/001_wave3_local_postgres.sql |
+  docker compose exec -T postgres psql -U talentgraph -d talentgraph -v ON_ERROR_STOP=1
+```
+
+Create a local account and token, then start the API and dashboard:
+
+```powershell
+python -m scripts.create_local_user --email you@example.com --display-name "Local User" --password "use-a-local-password"
+python -m scripts.issue_local_token --email you@example.com --password "use-a-local-password"
+python -m uvicorn api.main:app --reload
+python -m http.server 4173 --directory dashboard
+```
+
+Open `http://127.0.0.1:4173`, save the token in Settings, upload a PDF, and run
+a search. See [`docs/local-postgres.md`](docs/local-postgres.md) for database,
+reset, and CI details.
 
 The agent model contract is `LLM_PROVIDER` plus the selected provider's model
 variable. It defaults to the local Ollama model `qwen2:7b`, so no paid service
@@ -208,18 +243,21 @@ The same eval infrastructure will gate the application layer — no resume gets 
 - Skill gap analysis — per job and aggregate with frequency ranking
 - 6-agent LangGraph graph with self-correcting critique retry loop and tailoring
 - **Resume Tailoring Agent** — local Ollama `qwen2:7b` with strict anti-hallucination sanitization ensuring missing skills are reported as gaps and never written into the resume
-- **FastAPI backend API** — `GET /health` and `POST /run` (multipart query + PDF resume) with CORS enabled for UI consumption
+- **FastAPI backend API** — `GET /health` and `POST /run` (multipart query + bounded PDF resume) with CORS enabled for local UI consumption
+- **Local PostgreSQL deployment** — pgvector schema, multi-user JWT ownership, idempotent application persistence, and migration/smoke checks
+- **Static dashboard** — settings, job search, gaps, tailored review, proposal approval, and manual email handoff
 - CLI entry point
 - Eval harness — 13-case golden dataset with schema, retrieval, gap, retry, critique, and tailoring-purity assertions
 - Langfuse observability with tracing spans across all agents
 - GitHub Actions CI eval gate
 
-### 🔜 Coming
+### Remaining work
 
-- **Application Agent** — submits via email for postings with apply@ addresses; Playwright browser automation for form-based applications
-- **Multi-source ingestion** — RemoteOK, Jooble APIs alongside Adzuna
-- **Application tracking** — log of every submission with match score, tailoring decisions, and outcome
-- **React dashboard** — skill gap radar chart, application history, market trend visualization
+- **Formatted resume export** — downloadable DOCX/PDF from the structured tailored draft
+- **Recruiter enrichment** — sourced contacts beyond emails explicitly exposed by postings
+- **Operational deployment** — HTTPS, secret management, rate limiting, backups, and monitoring
+- **Optional automation** — paid mail delivery or browser submission after consent and further validation
+- **Multi-source ingestion and richer tracking** — after the local Adzuna flow has real usage data
 
 ---
 

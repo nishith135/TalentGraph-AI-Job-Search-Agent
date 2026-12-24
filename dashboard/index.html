@@ -52,9 +52,9 @@
               <p id="query-help" class="field-help">Example: “Data platform roles with Python and PostgreSQL.”</p>
             </div>
             <div class="field field--file">
-              <label for="resume">Resume PDF <span>(optional)</span></label>
+              <label for="resume">Resume PDF</label>
               <input id="resume" name="resume" type="file" accept="application/pdf" aria-describedby="resume-help" />
-              <p id="resume-help" class="field-help">Without a file, the local default resume is used by the API.</p>
+              <p id="resume-help" class="field-help">Required for a live run. Your PDF is stored under your local user reference for tailored applications.</p>
             </div>
             <button class="btn btn--primary" type="submit" data-run-button>Run match</button>
           </form>
@@ -76,7 +76,7 @@
             <li class="workflow-stage" data-stage="retrieve"><span class="workflow-stage__index">02</span><span><strong>Retrieve</strong><small>Search the role set</small></span></li>
             <li class="workflow-stage" data-stage="match"><span class="workflow-stage__index">03</span><span><strong>Match</strong><small>Compare evidence</small></span></li>
             <li class="workflow-stage is-locked" data-stage="tailor"><span class="workflow-stage__index">04</span><span><strong>Tailor</strong><small>Review the returned draft</small></span></li>
-            <li class="workflow-stage is-locked" data-stage="review"><span class="workflow-stage__index">05</span><span><strong>Review</strong><small>Later · not wired</small></span></li>
+            <li class="workflow-stage is-locked" data-stage="review"><span class="workflow-stage__index">05</span><span><strong>Review</strong><small>Approve or email manually</small></span></li>
           </ol>
           <p class="workflow-note" data-workflow-note>Preview rows are clearly marked until a live run replaces them.</p>
           <section class="agent-activity" aria-labelledby="agent-activity-title" data-agent-activity>

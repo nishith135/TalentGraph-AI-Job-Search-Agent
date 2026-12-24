@@ -82,12 +82,15 @@
         tailoredJobIds.add(match.id);
         return { jobId: match.id, jobTitle: item.job_title, company: item.company, summary: item.tailored_summary, bullets: item.tailored_bullets, gaps: item.skill_gaps };
       });
-      return {
+      const result = {
         status: matches.length ? "ready" : "empty",
         matches,
         tailoredResumes,
         error: null
       };
+      if (typeof payload.resume_ref === "string" && payload.resume_ref.trim()) result.resumeRef = payload.resume_ref;
+      if (typeof payload.resume_sha256 === "string" && payload.resume_sha256.trim()) result.resumeSha256 = payload.resume_sha256;
+      return result;
     } catch (_error) {
       return { status: "error", matches: [], tailoredResumes: [], error: SAFE_ERROR, stage: null };
     }

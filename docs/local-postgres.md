@@ -1,7 +1,7 @@
 # Local PostgreSQL development
 
-TalentGraph can run a local PostgreSQL 16 database with pgvector. This path is
-separate from the existing Supabase migration and is intended for development.
+TalentGraph runs its free/local path on PostgreSQL 16 with pgvector. Supabase is
+not required for the local application workflow.
 
 ## Start the database
 
@@ -49,6 +49,27 @@ Set `JWT_SECRET` to a random development-only value before issuing tokens. Do no
 expose the default development password outside the local machine, and do not use
 this compose configuration for production.
 
+## Start the application
+
+Create a local user and token after the database is running:
+
+```powershell
+python -m scripts.create_local_user --email you@example.com --display-name "Local User" --password "use-a-local-password"
+python -m scripts.issue_local_token --email you@example.com --password "use-a-local-password"
+```
+
+Start the API and serve the static dashboard in separate terminals:
+
+```powershell
+python -m uvicorn api.main:app --reload
+python -m http.server 4173 --directory dashboard
+```
+
+Open `http://127.0.0.1:4173`, paste the token into Settings, upload a PDF
+resume, and run a search. Uploaded resumes are stored under
+`TALENTGRAPH_RESUME_DIR` (default `data/resumes`) in a user-scoped directory,
+addressed by a content hash, and never committed to Git.
+
 ## CI verification
 
 GitHub Actions runs a separate PostgreSQL smoke-test job using the
@@ -60,8 +81,8 @@ The job also executes a real `PostgresClient` table query and `match_jobs` call
 against the freshly migrated service.
 
 The existing offline unit job and manually triggered live integration job remain
-separate. The live integration job still uses its explicitly configured
-Supabase/Ollama secrets until that evaluation path is migrated independently.
+separate. Live evaluation still needs the configured model and job data services;
+the offline harness is the portable release gate for local models.
 
 ## Stop and reset
 

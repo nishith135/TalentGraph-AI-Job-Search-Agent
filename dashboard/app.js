@@ -16,13 +16,18 @@ function selectedRole() { return state.matches.find((role) => role.id === state.
 function selectedTailoredResume() { return state.tailoredResumes.find((draft) => draft.jobId === state.selectedId); }
 function selectedApplicationJob() { return selectedRole()?.job || null; }
 function hasValidResumeSettings() { return state.managedResumeRef.startsWith("managed://") && /^[0-9a-f]{64}$/i.test(state.managedResumeSha256); }
-function hasExplicitRecipient(job) {
-  if (!job || typeof job !== "object") return false;
+function explicitRecipient(job) {
+  if (!job || typeof job !== "object") return null;
   const email = "[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\\.[A-Z0-9-]+)+";
-  const labelled = new RegExp(`(?:application\\s+email|apply\\s+email|application\\s+contact|contact\\s+email|contact|send\\s+(?:your\\s+)?application\\s+to|apply\\s+to|email)\\s*[:=-]\\s*(${email})`, "i");
+  const labelled = new RegExp(`(?:application\\s+email|apply\\s+email|application\\s+contact|contact\\s+email|contact|send\\s+(?:your\\s+)?application\\s+to|apply\\s+to|email)\\s*[:=-]\\s*(${email})`, "gi");
   const explicit = [job.apply_email, job.application_email].filter((value) => typeof value === "string").flatMap((value) => value.match(new RegExp(`\\b(${email})\\b`, "gi")) || []);
-  const labelledMatches = [job.description, job.job_description, job.text].filter((value) => typeof value === "string").flatMap((value) => { const match = value.match(labelled); return match ? [match[1]] : []; });
-  return new Set([...explicit, ...labelledMatches].map((value) => value.toLowerCase())).size === 1;
+  const labelledMatches = [job.description, job.job_description, job.text].filter((value) => typeof value === "string").flatMap((value) => [...value.matchAll(labelled)].map((match) => match[1]));
+  const addresses = [...new Set([...explicit, ...labelledMatches].map((value) => value.toLowerCase()))];
+  return addresses.length === 1 ? addresses[0] : null;
+}
+function hasExplicitRecipient(job) { return Boolean(explicitRecipient(job)); }
+function safeHttpUrl(value) {
+  try { const url = new URL(String(value)); return ["http:", "https:"].includes(url.protocol) ? url.href : null; } catch (_error) { return null; }
 }
 function prepareReadiness() {
   const role = selectedRole();
@@ -110,11 +115,19 @@ function renderDetail() {
   if (!role) { $("[data-detail-content]").innerHTML = "<p>Choose a role to inspect its evidence.</p>"; return; }
   const draft = selectedTailoredResume();
   const readiness = prepareReadiness();
-  const tailoringPanel = state.mode === "preview"
+  const job = selectedApplicationJob();
+  const recipient = explicitRecipient(job);
+  const postingUrl = safeHttpUrl(job?.redirect_url || job?.url || job?.job_url);
+  const contactPanel = state.mode !== "live"
+    ? `<section class="contact-review"><p class="detail-label">Application contact</p><h4>Available after a live run</h4><p class="detail-note">Preview rows do not contain recruiter or application contact data.</p></section>`
+    : recipient
+      ? `<section class="contact-review"><p class="detail-label">Application contact</p><h4>${escapeHtml(recipient)}</h4><p class="detail-note">This address was exposed by the returned job posting. Verify it before emailing.</p>${postingUrl ? `<a class="row-action" href="${escapeHtml(postingUrl)}" target="_blank" rel="noopener noreferrer">Open original posting</a>` : ""}</section>`
+      : `<section class="contact-review contact-review--empty"><p class="detail-label">Application contact</p><h4>No single contact found</h4><p class="detail-note">The returned posting did not expose one unambiguous application email. TalentGraph will not invent one.</p>${postingUrl ? `<a class="row-action" href="${escapeHtml(postingUrl)}" target="_blank" rel="noopener noreferrer">Check original posting</a>` : ""}</section>`;
+  const tailoringPanel = contactPanel + (state.mode === "preview"
     ? `<section class="tailored-review" data-tailored-review><p class="detail-label">Tailor</p><h4>Tailoring unavailable in preview</h4><p class="detail-note">Run a live match to review a tailored draft based on returned role evidence.</p></section>`
     : draft
       ? `<section class="tailored-review" data-tailored-review><p class="detail-label">Tailored resume draft</p><h4>Review before using</h4><p class="tailored-provenance">Draft from the current live run · ${escapeHtml(draft.jobTitle)} at ${escapeHtml(draft.company)}</p><p class="detail-summary">${escapeHtml(draft.summary)}</p><span class="detail-label">Suggested bullets</span><ul class="tailored-list">${draft.bullets.map((bullet) => `<li>${escapeHtml(bullet)}</li>`).join("")}</ul><span class="detail-label">Skill gaps to check</span>${draft.gaps.length ? `<ul class="tailored-list tailored-list--gaps">${draft.gaps.map((gap) => `<li>${escapeHtml(gap)}</li>`).join("")}</ul>` : `<p class="detail-note">No skill gaps were returned for this draft.</p>`}</section>`
-      : `<section class="tailored-review tailored-review--error" data-tailored-review><p class="detail-label">Tailor</p><h4>No tailored draft for this role</h4><p class="detail-note">The current live run did not return a draft matched to this selected role. Nothing has been filled in.</p></section>`;
+      : `<section class="tailored-review tailored-review--error" data-tailored-review><p class="detail-label">Tailor</p><h4>No tailored draft for this role</h4><p class="detail-note">The current live run did not return a draft matched to this selected role. Nothing has been filled in.</p></section>`);
   $("[data-detail-id]").textContent = role.id.replace(/^preview-/i, "Preview ");
   const prepareDisabled = !readiness.ready || Boolean(state.actionBusy);
   $("[data-detail-content]").innerHTML = `<h3 id="detail-title">${escapeHtml(role.title)}</h3><p class="detail-company">${escapeHtml(role.company)} — ${escapeHtml(role.source)}</p><hr class="detail-rule"><span class="detail-label">Match summary</span><p class="detail-summary">${escapeHtml(role.summary)}</p><hr class="detail-rule"><span class="detail-label">Evidence register</span><ul class="evidence-list">${role.evidence.map(([name, value]) => `<li><span>${escapeHtml(name)}</span><span class="num">${escapeHtml(value)}</span></li>`).join("")}</ul>${tailoringPanel}<div class="detail-actions"><button class="btn btn--primary btn--wide" type="button" data-prepare aria-disabled="${prepareDisabled}" ${prepareDisabled ? "disabled" : ""}>Prepare application review</button><button class="btn btn--quiet btn--wide" type="button" data-open-gaps>Open skill gaps</button></div><p class="detail-note" data-detail-note>${escapeHtml(readiness.reason)}</p>`;
@@ -143,7 +156,8 @@ function renderApplicationPanel() {
   const canCancel = ["ready_for_review", "approved", "failed"].includes(status);
   const canSend = status === "approved";
   const busy = Boolean(state.actionBusy);
-  panel.innerHTML = `<section class="proposal-review" data-proposal-review aria-labelledby="proposal-title"><div class="proposal-review__head"><div><p class="detail-label">Proposal review</p><h3 id="proposal-title" tabindex="-1" data-proposal-title>Review before any delivery</h3></div><span class="proposal-status" data-proposal-status>${escapeHtml(proposalStatusLabel(status))}</span></div><dl class="proposal-register"><div><dt>Recipient</dt><dd>${escapeHtml(proposal.recipient?.email || "Not provided")}</dd></div><div><dt>Subject</dt><dd>${escapeHtml(proposal.subject)}</dd></div><div><dt>Resume reference</dt><dd>${escapeHtml(proposal.resume_path)}</dd></div><div><dt>Status</dt><dd>${escapeHtml(proposalStatusLabel(status))}</dd></div></dl><div class="proposal-body"><span class="detail-label">Body</span><p data-proposal-body>${escapeHtml(proposal.body)}</p></div><p class="panel-note" data-proposal-note>${status === "sent" ? "Dry-run complete. No email was sent." : "This proposal stays reviewable until you choose an action."}</p><div class="proposal-actions"><button class="btn btn--primary" type="button" data-proposal-action="approve" ${canApprove && !busy ? "" : "disabled"}>Approve</button><button class="btn btn--quiet" type="button" data-proposal-action="cancel" ${canCancel && !busy ? "" : "disabled"}>Cancel</button><button class="btn btn--quiet" type="button" data-proposal-action="send" ${canSend && !busy ? "" : "disabled"}>Send dry-run</button></div></section>`;
+  const mailto = status === "approved" && proposal.recipient?.email ? `mailto:${encodeURIComponent(proposal.recipient.email)}?subject=${encodeURIComponent(proposal.subject)}&body=${encodeURIComponent(proposal.body)}` : null;
+  panel.innerHTML = `<section class="proposal-review" data-proposal-review aria-labelledby="proposal-title"><div class="proposal-review__head"><div><p class="detail-label">Proposal review</p><h3 id="proposal-title" tabindex="-1" data-proposal-title>Review before any delivery</h3></div><span class="proposal-status" data-proposal-status>${escapeHtml(proposalStatusLabel(status))}</span></div><dl class="proposal-register"><div><dt>Recipient</dt><dd>${escapeHtml(proposal.recipient?.email || "Not provided")}</dd></div><div><dt>Subject</dt><dd>${escapeHtml(proposal.subject)}</dd></div><div><dt>Resume reference</dt><dd>${escapeHtml(proposal.resume_path)}</dd></div><div><dt>Status</dt><dd>${escapeHtml(proposalStatusLabel(status))}</dd></div></dl><div class="proposal-body"><span class="detail-label">Body</span><p data-proposal-body>${escapeHtml(proposal.body)}</p></div><p class="panel-note" data-proposal-note>${status === "sent" ? "Dry-run complete. No email was sent." : "This proposal stays reviewable until you choose an action."}</p><div class="proposal-actions"><button class="btn btn--primary" type="button" data-proposal-action="approve" ${canApprove && !busy ? "" : "disabled"}>Approve</button>${mailto ? `<a class="btn btn--quiet" href="${escapeHtml(mailto)}">Open in email app</a>` : ""}<button class="btn btn--quiet" type="button" data-proposal-action="cancel" ${canCancel && !busy ? "" : "disabled"}>Cancel</button><button class="btn btn--quiet" type="button" data-proposal-action="send" ${canSend && !busy ? "" : "disabled"}>Render dry-run</button></div></section>`;
   if (typeof panel.querySelectorAll === "function") $$('[data-proposal-action]', panel).forEach((button) => button.addEventListener("click", () => runProposalAction(button.dataset.proposalAction)));
 }
 
@@ -252,7 +266,9 @@ async function runMatch(event) {
     const run = await globalThis.TalentGraphApi.runSearch({ apiBase: state.apiBase, token: state.token, query, resume: $("#resume").files[0] });
     workflow = workflow.transition({ type: run.status === "empty" ? "empty" : "success", run });
     if (workflow.status === "error") throw new Error(workflow.error);
-    state.matches = run.matches; state.tailoredResumes = run.tailoredResumes || []; state.mode = "live"; state.proposal = null; state.selectedId = state.matches[0]?.id || null; syncUrlState();
+    state.matches = run.matches; state.tailoredResumes = run.tailoredResumes || []; state.mode = "live"; state.proposal = null; state.selectedId = state.matches[0]?.id || null;
+    if (run.resumeRef && run.resumeSha256) { state.managedResumeRef = run.resumeRef; state.managedResumeSha256 = run.resumeSha256.toLowerCase(); sessionStorage.setItem("tg-managed-resume-ref", state.managedResumeRef); sessionStorage.setItem("tg-managed-resume-sha256", state.managedResumeSha256); }
+    syncUrlState();
     $("[data-table-error]").hidden = true; renderRows(); renderDetail(); renderGaps(); renderApplicationPanel(); setConnection(true);
     setStatus(workflow.status === "empty" ? "No matched roles found. Try a broader role brief." : `Loaded ${state.matches.length} matched role${state.matches.length === 1 ? "" : "s"}.`);
   } catch (error) {

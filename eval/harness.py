@@ -15,7 +15,7 @@ import re
 import sys
 
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(line_buffering=True)
+    sys.stdout.reconfigure(line_buffering=True, encoding="utf-8", errors="replace")
 
 
 def _is_valid_result_schema(result: dict) -> bool:

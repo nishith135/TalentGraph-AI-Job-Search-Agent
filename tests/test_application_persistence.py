@@ -19,6 +19,7 @@ USER = AuthenticatedUser(
     email="a@example.com",
     display_name="User A",
 )
+RESUME_SHA256 = "a" * 64
 
 
 def _proposal():
@@ -37,7 +38,7 @@ def _proposal():
             "tailored_bullets": ["Built REST APIs with Python."],
             "skill_gaps": [],
         },
-        "managed://resume-1.pdf",
+        f"managed://{USER.user_id}/{RESUME_SHA256}.pdf",
     )
 
 
@@ -125,7 +126,7 @@ def test_prepare_uses_verified_user_id_and_parameterized_sql() -> None:
     connection = FakeConnection(cursor)
     repository = PostgresApplicationRepository(lambda: connection)
 
-    saved = repository.prepare(USER, proposal, sha256(proposal.resume_path.encode()).hexdigest())
+    saved = repository.prepare(USER, proposal, RESUME_SHA256)
 
     assert saved.proposal_id == proposal.proposal_id
     assert connection.commits == 1

@@ -321,6 +321,14 @@ console.log(JSON.stringify(await TalentGraphApi.runSearch({ apiBase: 'http://loc
     assert result == {"status": "empty", "matches": [], "tailoredResumes": [], "error": None}
 
 
+def test_run_preserves_managed_resume_identity_for_application_review() -> None:
+    result = run_node(
+        "console.log(JSON.stringify(TalentGraphViewModel.normalizeRunResponse({matches: [{job_id: 'job-1', title: 'Role'}], resume_ref: 'managed://user/hash.pdf', resume_sha256: 'a'.repeat(64)})))"
+    )
+    assert result["resumeRef"] == "managed://user/hash.pdf"
+    assert result["resumeSha256"] == "a" * 64
+
+
 def test_workflow_transitions_keep_data_out_of_dom() -> None:
     result = run_node(
         "let state = TalentGraphWorkflow.createWorkflowState(); state = state.transition({type: 'submit', query: 'backend engineer'}); state = state.transition({type: 'resolve', run: {status: 'ready', matches: [{id: 'job-1'}], error: null}}); console.log(JSON.stringify({status: state.status, query: state.query, matches: state.run.matches.length}));"

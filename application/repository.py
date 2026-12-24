@@ -71,11 +71,15 @@ def _row(cursor: Any) -> Mapping[str, Any] | None:
     return dict(zip(names, value, strict=False)) if names else None
 
 
-def _validate_resume(resume_path: str, resume_sha256: str) -> None:
-    if not resume_path.startswith("managed://"):
+def _validate_resume(resume_path: str, resume_sha256: str, user_id: str) -> None:
+    owner_id = _uuid(user_id)
+    prefix = f"managed://{owner_id}/"
+    if not resume_path.startswith(prefix):
         raise ApplicationError("managed_resume_required", "A managed resume reference is required.")
     if not isinstance(resume_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", resume_sha256):
         raise ApplicationError("invalid_proposal", "A valid resume fingerprint is required.")
+    if resume_path != f"{prefix}{resume_sha256}.pdf":
+        raise ApplicationError("invalid_proposal", "The resume reference does not match its fingerprint.")
 
 
 def _recipient_source(reason: str) -> str:
@@ -163,7 +167,7 @@ class PostgresApplicationRepository:
                 connection.close()
 
     def prepare(self, user: AuthenticatedUser, proposal: ApplicationProposal, resume_sha256: str) -> ApplicationProposal:
-        _validate_resume(proposal.resume_path, resume_sha256)
+        _validate_resume(proposal.resume_path, resume_sha256, user.user_id)
 
         def operation(cursor: Any, _connection: Connection) -> ApplicationProposal:
             owner_id = _uuid(user.user_id)
@@ -274,7 +278,7 @@ class InMemoryApplicationRepository:
         self._lock = RLock()
 
     def prepare(self, user: AuthenticatedUser, proposal: ApplicationProposal, resume_sha256: str) -> ApplicationProposal:
-        _validate_resume(proposal.resume_path, resume_sha256)
+        _validate_resume(proposal.resume_path, resume_sha256, user.user_id)
         with self._lock:
             existing = next((item for owner, item in self._proposals.values() if owner == user.user_id and item.idempotency_key == proposal.idempotency_key), None)
             if existing is not None:

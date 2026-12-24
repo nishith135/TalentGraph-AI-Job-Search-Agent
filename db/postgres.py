@@ -123,6 +123,14 @@ class TableQuery(_Query):
         self._filters.append((_validate_identifier(column, "column"), "=", value))
         return self
 
+    def in_(self, column: str, values: Sequence[Any]) -> "TableQuery":
+        values = tuple(values)
+        if not values:
+            self._filters.append(("1", "=", 0))
+            return self
+        self._filters.append((_validate_identifier(column, "column"), "IN", values))
+        return self
+
     def is_(self, column: str, value: str) -> "TableQuery":
         if value != "null":
             raise ValueError("Only IS NULL is supported by this adapter")
@@ -196,6 +204,9 @@ def _where_clause(
     for column, operator, value in filters:
         if operator == "IS":
             clauses.append(f"{column} IS NULL")
+        elif operator == "IN":
+            clauses.append(f"{column} IN ({', '.join(['%s'] * len(value))})")
+            params.extend(value)
         else:
             clauses.append(f"{column} {operator} %s")
             params.append(value)

@@ -68,6 +68,19 @@ def test_table_update_and_insert_return_rows() -> None:
     )
 
 
+def test_table_in_parameterizes_each_value() -> None:
+    cursor = FakeCursor([(7,)], ["id"])
+    client, _ = client_for(cursor)
+
+    response = client.table("job_postings").select("id").in_("id", [7, 8]).execute()
+
+    assert response.data == [{"id": 7}]
+    assert cursor.executed == (
+        "SELECT id FROM job_postings WHERE id IN (%s, %s)",
+        (7, 8),
+    )
+
+
 def test_match_jobs_preserves_embedding_rpc_contract() -> None:
     cursor = FakeCursor([(7, 0.12)], ["id", "distance"])
     client, _ = client_for(cursor)

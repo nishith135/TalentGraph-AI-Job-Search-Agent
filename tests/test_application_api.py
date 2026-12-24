@@ -1,5 +1,7 @@
 """Offline endpoint tests for the reviewable application workflow."""
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -24,7 +26,8 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     api_module.app.dependency_overrides.clear()
 
 
-def _payload() -> dict[str, object]:
+def _payload(user_id: str = "00000000-0000-0000-0000-000000000001") -> dict[str, object]:
+    resume_sha256 = "a" * 64
     return {
         "job": {
             "id": "api-job-1",
@@ -41,9 +44,13 @@ def _payload() -> dict[str, object]:
             "tailored_bullets": ["Built REST APIs with Python."],
             "skill_gaps": ["Django"],
         },
-        "resume_path": "managed://resume-api-1.pdf",
-        "resume_sha256": "a" * 64,
+        "resume_path": f"managed://{user_id}/{resume_sha256}.pdf",
+        "resume_sha256": resume_sha256,
     }
+
+
+def _resume_upload() -> dict[str, tuple[str, bytes, str]]:
+    return {"resume": ("resume.pdf", b"%PDF-1.7\nTalentGraph test resume", "application/pdf")}
 
 
 def test_prepare_is_reviewable_and_does_not_send(client: TestClient) -> None:
@@ -127,10 +134,18 @@ def test_run_requires_authentication() -> None:
     assert response.status_code == 401
 
 
+def test_run_requires_a_resume_upload(client: TestClient) -> None:
+    response = client.post("/run", data={"query": "backend engineer"})
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "resume_required"
+
+
 def test_run_returns_stable_identity_for_real_per_job_and_tailored_shapes(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
+    monkeypatch.setenv("TALENTGRAPH_RESUME_DIR", str(tmp_path))
     class FakeGraph:
         def invoke(self, _state: dict[str, object]) -> dict[str, object]:
             return {
@@ -164,7 +179,7 @@ def test_run_returns_stable_identity_for_real_per_job_and_tailored_shapes(
             }
 
     monkeypatch.setattr(api_module, "graph_app", FakeGraph())
-    response = client.post("/run", data={"query": "backend engineer"})
+    response = client.post("/run", data={"query": "backend engineer"}, files=_resume_upload())
 
     assert response.status_code == 200
     body = response.json()
@@ -174,9 +189,12 @@ def test_run_returns_stable_identity_for_real_per_job_and_tailored_shapes(
     assert body["matches"][0]["description"] == "Apply by email to jobs@acme.example."
     assert body["matches"][0]["apply_email"] == "jobs@acme.example"
     assert body["tailored_resumes"][0]["job_id"] == "42"
+    assert body["resume_ref"].startswith("managed://00000000-0000-0000-0000-000000000001/")
+    assert len(body["resume_sha256"]) == 64
 
 
-def test_run_omits_absent_application_fields(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_omits_absent_application_fields(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("TALENTGRAPH_RESUME_DIR", str(tmp_path))
     class FakeGraph:
         def invoke(self, _state: dict[str, object]) -> dict[str, object]:
             return {
@@ -185,7 +203,7 @@ def test_run_omits_absent_application_fields(client: TestClient, monkeypatch: py
             }
 
     monkeypatch.setattr(api_module, "graph_app", FakeGraph())
-    match = client.post("/run", data={"query": "backend engineer"}).json()["matches"][0]
+    match = client.post("/run", data={"query": "backend engineer"}, files=_resume_upload()).json()["matches"][0]
     assert match["source"] == "adzuna"
     assert "redirect_url" not in match
     assert "description" not in match
@@ -251,6 +269,16 @@ def test_cross_user_access_is_not_disclosed(client: TestClient, monkeypatch: pyt
     assert client.post(f"/applications/{proposal_id}/send", json={}).status_code == 404
 
 
+def test_cross_user_resume_reference_is_rejected(client: TestClient) -> None:
+    api_module.app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        user_id="00000000-0000-0000-0000-000000000002",
+        access_token="test-user-b-token",
+    )
+    response = client.post("/applications/prepare", json=_payload())
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "managed_resume_required"
+
+
 def test_idempotent_prepare_returns_same_owned_proposal(client: TestClient) -> None:
     first = client.post("/applications/prepare", json=_payload())
     second = client.post("/applications/prepare", json=_payload())
@@ -266,5 +294,8 @@ def test_idempotency_is_scoped_to_owner(client: TestClient) -> None:
         user_id="00000000-0000-0000-0000-000000000002",
         access_token="test-user-b-token",
     )
-    second = client.post("/applications/prepare", json=_payload()).json()
+    second = client.post(
+        "/applications/prepare",
+        json=_payload("00000000-0000-0000-0000-000000000002"),
+    ).json()
     assert first["proposal_id"] != second["proposal_id"]
